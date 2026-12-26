@@ -54,6 +54,7 @@ const isListening = ears.listen((what, value) => {
     heard.loudest = Math.max(heard.loudest, value[0]);
     return;
   }
+  if (what === "failed") throw new Error("it could not listen after all");
   for (const [name, sure] of value) {
     heard.names.add(name);
     if (name === "music") heard.music = Math.max(heard.music, sure);

@@ -2,7 +2,7 @@
 //! too: Windows itself says nothing while nobody plays.
 const std = @import("std");
 const wasapi = @import("wasapi.zig");
-const Understanding = @import("understanding.zig").Understanding;
+const Hearer = @import("understanding.zig").Hearer;
 
 const Com = wasapi.Com;
 
@@ -111,14 +111,13 @@ const SILENT_AFTER = 100;
 /// So often it looks whether the person has put headphones on, and tries again when there was nothing to hear.
 const LOOKS_EVERY = 1000;
 
-const Understand = *const fn (f64) ?Understanding;
-
 var thread: ?std.Thread = null;
 var is_over: std.atomic.Value(bool) = .init(false);
 
-pub fn start(understand: Understand) bool {
+/// It never fails later: without a loudspeaker it goes on looking for one.
+pub fn start(hearer: *const Hearer) bool {
     is_over.store(false, .release);
-    thread = std.Thread.spawn(.{}, run, .{understand}) catch return false;
+    thread = std.Thread.spawn(.{}, run, .{hearer}) catch return false;
     return true;
 }
 
@@ -128,13 +127,13 @@ pub fn stop() void {
     thread = null;
 }
 
-fn run(understand: Understand) void {
+fn run(hearer: *const Hearer) void {
     const com: Com = .init();
     defer com.deinit();
     while (!is_over.load(.acquire)) {
         if (wasapi.loudspeaker()) |device| {
             defer device.release();
-            follow(device, understand);
+            follow(device, hearer);
         }
         rest();
     }
@@ -147,10 +146,10 @@ fn rest() void {
 }
 
 /// Until the device is gone, or is not the one any more.
-fn follow(device: *wasapi.Device, understand: Understand) void {
+fn follow(device: *wasapi.Device, hearer: *const Hearer) void {
     const recording = wasapi.Recording.open(device) orelse return;
     defer recording.close();
-    var understanding = understand(recording.format.rate) orelse return;
+    var understanding = hearer.understand(recording.format.rate) orelse return;
     defer understanding.deinit();
     var heard_at = GetTickCount64();
     var looked_at = heard_at;

@@ -85,6 +85,12 @@ pub fn number(env: Env, of: f64) Value {
     return value;
 }
 
+fn nothing(env: Env) Value {
+    var value: Value = null;
+    _ = api.napi_get_undefined(env, &value);
+    return value;
+}
+
 fn text(env: Env, of: []const u8) Value {
     var value: Value = null;
     _ = api.napi_create_string_utf8(env, of.ptr, of.len, &value);
@@ -109,6 +115,7 @@ const News = union(enum) {
     moment: Moment,
     /// Their names stay for as long as this is loaded.
     labels: []const Label,
+    failed,
 
     fn value(self: News, env: Env) Value {
         switch (self) {
@@ -117,6 +124,7 @@ const News = union(enum) {
                 return list(env, &parts, itself);
             },
             .labels => |labels| return list(env, labels, labelled),
+            .failed => return nothing(env),
         }
     }
 
@@ -128,20 +136,33 @@ const News = union(enum) {
 
 const gpa = std.heap.smp_allocator;
 var listener: Told = null;
+/// It tells from one thread and is let go of on another, and must not be told once it is gone.
+var listener_lock: std.atomic.Mutex = .unlocked;
+
+/// Nobody has it for longer than it takes to put something in a queue.
+fn lockListener() void {
+    while (!listener_lock.tryLock()) std.atomic.spinLoopHint();
+}
 
 /// Whoever is given as the first argument is told from now on.
 pub fn listen(env: Env, info: Info) void {
     var count: usize = 1;
     var arguments: [1]Value = .{null};
     _ = api.napi_get_cb_info(env, info, &count, &arguments, null, null);
-    _ = api.napi_create_threadsafe_function(env, arguments[0], null, text(env, "pet-ears"), 0, 1, null, null, null, tellJs, &listener);
+    var told: Told = null;
+    _ = api.napi_create_threadsafe_function(env, arguments[0], null, text(env, "pet-ears"), 0, 1, null, null, null, tellJs, &told);
     // Nobody has to stay awake for it.
-    _ = api.napi_unref_threadsafe_function(env, listener);
+    _ = api.napi_unref_threadsafe_function(env, told);
+    lockListener();
+    defer listener_lock.unlock();
+    listener = told;
 }
 
-/// Only once nothing is told any more.
+/// Nothing is told any more, whoever still listens.
 pub fn unlisten() void {
     const ABORT = 1;
+    lockListener();
+    defer listener_lock.unlock();
     if (listener != null) _ = api.napi_release_threadsafe_function(listener, ABORT);
     listener = null;
 }
@@ -156,8 +177,15 @@ fn tellLabels(labels: []const Label) void {
     tell(.{ .labels = gpa.dupe(Label, labels) catch return });
 }
 
+pub fn tellFailed() void {
+    tell(.failed);
+}
+
 fn tell(news: News) void {
     const NOT_WAITING = 0;
+    lockListener();
+    defer listener_lock.unlock();
+    if (listener == null) return forget(news);
     const kept = gpa.create(News) catch return forget(news);
     kept.* = news;
     if (api.napi_call_threadsafe_function(listener, kept, NOT_WAITING) == OK) return;
@@ -177,8 +205,7 @@ fn tellJs(maybe_env: ?Env, callback: Value, _: ?*anyopaque, data: ?*anyopaque) c
     }
     const env = maybe_env orelse return;
     if (callback == null) return;
-    var nobody: Value = null;
-    _ = api.napi_get_undefined(env, &nobody);
+    const nobody = nothing(env);
     const arguments = [_]Value{ text(env, @tagName(kept.*)), kept.value(env) };
     _ = api.napi_call_function(env, nobody, callback, arguments.len, &arguments, null);
 }

@@ -96,6 +96,18 @@ describe("listening along", () => {
     expect(told).toHaveLength(1);
   });
 
+  test("one that finds out later that it cannot listen tries again, but not at once", () => {
+    const { ears, hearing } = setUp();
+    ears.playing = [BROWSER];
+    hearing.isOn = true;
+    ears.hear!("failed", undefined);
+    expect(ears.hear).toBeNull();
+    jest.advanceTimersByTime(20_000);
+    expect(ears.asked).toBe(1);
+    jest.advanceTimersByTime(20_000);
+    expect(ears.asked).toBe(2);
+  });
+
   test("whoever says no is not asked all the time", () => {
     const { ears, hearing } = setUp();
     Object.assign(ears, { isAllowed: false, playing: [BROWSER] });

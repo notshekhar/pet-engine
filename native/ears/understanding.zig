@@ -26,6 +26,14 @@ pub const Tells = struct {
     labels: *const fn ([]const Label) void,
 };
 
+/// Whoever listens for the computer needs these.
+pub const Hearer = struct {
+    /// Makes sense of sound with so many samples a second.
+    understand: *const fn (f64) ?Understanding,
+    /// It has started, and then it could not listen.
+    failed: *const fn () void,
+};
+
 /// It is asked twice each time, about the older and the newer half of so many samples: 1.4 s.
 const LATER = recogniser.RATE * 45 / 100;
 const REMEMBERS = recogniser.LOOKS_AT + LATER;

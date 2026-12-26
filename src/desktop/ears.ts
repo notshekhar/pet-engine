@@ -3,13 +3,16 @@ import { loadAddon } from "./loadAddon";
 
 import type { Labels } from "../hearing/labels";
 
-export type OnHeard = (...heard: [what: "moment", value: readonly [loud: number, side: number, low: number, bands: readonly number[]]] | [what: "labels", value: Labels]) => void;
+export type OnHeard = (...heard: [what: "moment", value: readonly [loud: number, side: number, low: number, bands: readonly number[]]] | [what: "labels", value: Labels] | [what: "failed", value: undefined]) => void;
 
 export interface Ears {
   canHear(): boolean;
   /** The apps that play something, by process id. For this nobody has to be asked. */
   players(): readonly number[];
-  /** The first time macOS asks the person, and Windows never does. False when it cannot be done. */
+  /**
+   * The first time macOS asks the person, and Windows never does. It does not wait for the answer. False when it cannot be
+   * done; "failed" is heard when that turns out later.
+   */
   listen(onHeard: OnHeard): boolean;
   unlisten(): void;
 }

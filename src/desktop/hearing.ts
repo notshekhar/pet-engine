@@ -91,6 +91,11 @@ export class Hearing {
     if (!this.#isListening) this.#waits = TRIES_AGAIN;
   }
 
+  #fail(): void {
+    this.#unlisten();
+    this.#waits = TRIES_AGAIN;
+  }
+
   #unlisten(): void {
     if (!this.#isListening) return;
     this.#isListening = false;
@@ -99,6 +104,7 @@ export class Hearing {
   }
 
   readonly #hear: OnHeard = (what, value) => {
+    if (what === "failed") return this.#fail();
     if (this.#isCovered(what === "labels" ? ECHOES.inLabels : ECHOES.inSound)) return;
     if (what === "labels") return this.#listener.understand(value);
     const [loud, side, low, bands] = value;

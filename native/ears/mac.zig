@@ -1,6 +1,9 @@
-//! What a Mac plays: a tap on all of it, in a device of its own that nobody else sees.
+//! What a Mac plays: a tap on all of it, in a device of its own that nobody else sees. The first time, macOS holds up whoever
+//! starts one until the person has said whether we may. So starting and stopping have a queue of their own.
 const std = @import("std");
-const Understanding = @import("understanding.zig").Understanding;
+const understanding_of = @import("understanding.zig");
+const Understanding = understanding_of.Understanding;
+const Hearer = understanding_of.Hearer;
 
 // ---- macOS ----
 
@@ -37,6 +40,7 @@ extern "c" fn AudioDeviceStart(AudioObject, Object) Status;
 extern "c" fn AudioDeviceStop(AudioObject, Object) Status;
 
 extern "c" fn dispatch_queue_create([*:0]const u8, Object) Object;
+extern "c" fn dispatch_async_f(Object, Object, *const fn (Object) callconv(.c) void) void;
 extern "c" fn dispatch_sync_f(Object, Object, *const fn (Object) callconv(.c) void) void;
 extern "c" fn dispatch_release(Object) void;
 extern "c" fn dlsym(Object, [*:0]const u8) ?*const anyopaque;
@@ -142,7 +146,8 @@ fn appOf(helper: i32) i32 {
 }
 
 pub fn players(gpa: std.mem.Allocator) ![]u32 {
-    if (!canHear()) return &.{};
+    // While macOS asks the person, whoever asks it about sound may have to wait too.
+    if (!canHear() or starting.load(.acquire) > 0) return &.{};
     const processes = try readAll(AudioObject, gpa, SYSTEM, "prs#");
     defer gpa.free(processes);
     var playing: std.ArrayList(u32) = .empty;
@@ -222,12 +227,40 @@ fn hear(_: *const Block, _: *const anyopaque, sound: *const BufferList, _: *cons
     while (i < left.bytes / @sizeOf(f32)) : (i += left.channels) understanding.hear(samples[i], right[i]);
 }
 
-pub fn start(understand: *const fn (f64) ?Understanding) bool {
-    listening = .{ .taps = Taps.find() orelse return false };
-    return listening.?.start(understand);
+// ---- One after the other, and nobody waits ----
+
+/// Where it starts and stops. `listening` is changed only there.
+var switches: Object = null;
+/// How many starts are not through yet.
+var starting: std.atomic.Value(u32) = .init(0);
+/// Whether the last thing asked for was to start.
+var is_wanted = false;
+
+pub fn start(hearer: *const Hearer) bool {
+    if (switches == null) switches = dispatch_queue_create("dev.notshekhar.pet.ears.switches", null);
+    if (switches == null) return false;
+    is_wanted = true;
+    _ = starting.fetchAdd(1, .acq_rel);
+    dispatch_async_f(switches, @constCast(hearer), begin);
+    return true;
 }
 
 pub fn stop() void {
+    if (!is_wanted) return;
+    is_wanted = false;
+    dispatch_async_f(switches, null, end);
+}
+
+fn begin(context: Object) callconv(.c) void {
+    defer _ = starting.fetchSub(1, .acq_rel);
+    const hearer: *const Hearer = @ptrCast(@alignCast(context.?));
+    listening = .{ .taps = Taps.find() orelse return hearer.failed() };
+    if (listening.?.start(hearer.understand)) return;
+    end(null);
+    hearer.failed();
+}
+
+fn end(_: Object) callconv(.c) void {
     if (listening) |*tap| tap.stop();
     listening = null;
 }
