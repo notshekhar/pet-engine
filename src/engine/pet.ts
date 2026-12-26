@@ -11,6 +11,7 @@ import type { Voice } from "./sounds/talk";
 import { STEP } from "./skeleton";
 import type { Toy } from "./toys";
 import type { Axes } from "./turning";
+import type { HangingTail } from "./hangingTail";
 import type { Whim } from "./variety";
 import { type Vec, mix } from "./vectors";
 
@@ -247,6 +248,8 @@ export interface Pet {
   readonly head: { yaw: Spring; pitch: Spring; tilt: Spring; height: Spring };
   readonly sway: { front: Spring; hind: Spring };
   readonly tailSide: Spring;
+  /** Only of those whose tail hangs. */
+  readonly hangingTail: HangingTail | null;
   readonly wag: Spring;
   readonly fluff: Spring;
   /** How far its ears are laid back. */

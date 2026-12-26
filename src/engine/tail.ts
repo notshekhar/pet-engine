@@ -19,21 +19,31 @@ function tailSwing({ step, wag }: Pet, { wags }: Tail, part: number): number {
   return Math.sin(time * 8 - part * 2) * 0.55 * wag.at * part ** 2;
 }
 
+/** One that hangs lies on the floor where it reaches it. `lowest`: how low the middle of its next bone can be. */
+function aboveFloor({ inAir }: Pet, { hangs, bone }: Tail, way: Vec, from: Vec, back: Vec, lowest: number): Vec {
+  if (!hangs || inAir || from[1] + way[1] * bone >= lowest) return way;
+  return unit(add(back, UP, (lowest - from[1]) / bone));
+}
+
 export function tailJoints(pet: Pet, hips: Vec): Vec[] {
   const { tail, girth } = bodyOf(pet);
   const { tailRoot, tailMid, tailTip, wrap } = pet.pose;
   const forward = forwardOf(pet);
   const joints = [add(add(hips, forward, -3.6 * girth), UP, 1.7 * girth)];
-  const lifts: Vec = [tailRoot.at, tailMid.at, tailTip.at].map((lift, i) => mix(lift, tail.shape[i]!, tail.keeps)) as Vec;
+  const { hangingTail } = pet;
+  const lifts: Vec = [tailRoot.at, tailMid.at, tailTip.at].map((lift, i) => mix(mix(lift, tail.shape[i]!, tail.keeps), tail.hangs?.[i] ?? 0, hangingTail?.up.at ?? 0)) as Vec;
   for (let i = 1; i < TAIL_BONES; i++) {
     const part = i / (TAIL_BONES - 1);
-    const lift = through(lifts, part);
+    // What swings, swings from a little below its root.
+    const loose = Math.min(1, part * 2);
+    const lift = through(lifts, part) + (hangingTail?.back.at ?? 0) * loose;
     // Sitting, it lies round the paws, on the side that you see. Standing, it leans a little to that side.
     const across = pet.tailSide.at * (wrap.at * (1 - tail.keeps) + 0.3) * part;
     const back = add(scaled(forward, -Math.cos(across)), sideOf(pet), Math.sin(across));
     const still = add(scaled(back, Math.cos(lift)), UP, Math.sin(lift));
     // The swing goes from side to side. Turning `back` instead would send the tip of a raised tail round in circles.
-    joints.push(add(joints[i - 1]!, unit(add(still, sideOf(pet), tailSwing(pet, tail, part))), tail.bone));
+    const way = unit(add(still, sideOf(pet), tailSwing(pet, tail, part) + (hangingTail?.side.at ?? 0) * loose));
+    joints.push(add(joints[i - 1]!, aboveFloor(pet, tail, way, joints[i - 1]!, back, pet.floor + tail.sizes[i]!), tail.bone));
   }
   return joints;
 }

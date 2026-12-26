@@ -15,11 +15,11 @@ const HOOFED: Build = {
 };
 const hoofed = (changes: BuildChanges): Animal["body"] => bodyWith(HOOFED, changes);
 
-/** Thin, with a tuft at the end. */
-const TUFTED: BuildChanges["tail"] = { bone: 1.35, size: [0.85, 0.75, 0.7, 0.75, 1.9, 1.2], shape: [-0.85, -1.45, -1.45], keeps: 0.96, fluffs: 0 };
-const tuft = (i: number): number => during(i, 7, 8);
+/** Thin, with a tuft at the end. It leaves the rump to the back, and hangs down clear of the legs. */
+const TUFTED: BuildChanges["tail"] = { bone: 1.35, size: [1.2, 0.75, 0.6, 0.6, 0.65, 1.35, 1.3, 0.5], shape: [0.3, -1.05, -1.6], keeps: 1, fluffs: 0, hangs: [0.9, 1, -0.4] };
+const tuft = (i: number): number => during(i, 6, 7);
 /** Hair from the root to the tip. */
-const FLOWING: BuildChanges["tail"] = { bone: 1.35, size: [1.2, 2, 2.2, 1.9, 0.9], shape: [-0.7, -1.45, -1.5], keeps: 0.96, fluffs: 0 };
+const FLOWING: BuildChanges["tail"] = { bone: 1.35, size: [1.2, 2, 2.2, 1.9, 0.9], shape: [0.25, -1.05, -1.55], keeps: 1, fluffs: 0, hangs: [0.9, -0.1, -0.9] };
 
 const BIG_CAT: BuildChanges = { stride: "prowl", spine: 13, thigh: 4.4, shin: 4.2, girth: 1.14, thickLegs: 1.2, paw: 2.15, skull: 6.3, cheeks: 1.35, snout: { from: [3.7, -1.8], to: [5, -2.2], wide: 2.9, narrow: 2.5 }, ear: { base: [-0.5, 3.8, 4.2], tip: [-0.3, 3, 1.1], wide: 2.3, narrow: 1.5, blend: 1 }, eye: { wide: 1.6, tall: 1.75, apart: 0.48, slit: false } };
 
@@ -59,7 +59,7 @@ export const ZOO: readonly Animal[] = [
   },
   {
     id: "giraffe", name: "Giraffe", size: 1.9,
-    body: hoofed({ steepest: 0.5, stride: "giraffe", spine: 11.2, thigh: 9.4, shin: 6.3, foot: 1.9, fore: { thigh: 11, shin: 7.2 }, thickLegs: 0.78, girth: 0.9, ruff: 0.82, neck: 2.6, neckLeans: 0.95, skull: 4.4, voice: "hummm", mane: { crest: 1 }, tail: { ...TUFTED, bone: 1.1 }, horns: { base: [-0.6, 4.4, 1.6], tip: [-0.4, 3.3, 0.3], wide: 0.8, narrow: 1.15 }, ear: { base: [-0.1, 2.9, 3.9], tip: [-0.8, 1.3, 3.6], wide: 1.35, narrow: 0.5 }, eye: { wide: 1.5, tall: 1.75 } }),
+    body: hoofed({ steepest: 0.5, stride: "giraffe", spine: 11.2, thigh: 9.4, shin: 6.3, foot: 1.9, fore: { thigh: 11, shin: 7.2 }, thickLegs: 0.78, girth: 0.9, ruff: 0.82, neck: 2.6, neckLeans: 0.95, skull: 4.4, voice: "hummm", mane: { crest: 1 }, tail: { ...TUFTED, bone: 1.25, size: [1.25, 0.8, 0.6, 0.55, 0.6, 1.15, 1.35, 1.2, 0.4], hangs: [1, 1.6, 2.7] }, horns: { base: [-0.6, 4.4, 1.6], tip: [-0.4, 3.3, 0.3], wide: 0.8, narrow: 1.15 }, ear: { base: [-0.1, 2.9, 3.9], tip: [-0.8, 1.3, 3.6], wide: 1.35, narrow: 0.5 }, eye: { wide: 1.5, tall: 1.75 } }),
     coat: {
       ...HOOVES, base: "#f3cd84", dark: "#a8622a", light: "#fbeccb", crease: "#b27a3a", snout: -0.7, horns: 1, nostrils: "#7a4a2a", tail: tuft, extra: "#e2b98a",
       onBody: [patch([0.02, 2.6, 3.4], [0.08, 0.6, 4], 1.35, 1.1), patch([0.3, 3.4, 2.6], [0.36, 2.6, 3.4], 1.3, 1.1), patch([0.32, -0.4, 4.2], [0.4, -0.8, 4.2], 1.15, 1), patch([0.62, 2.4, 3.4], [0.68, 0.9, 4], 1.35, 1.15), patch([0.94, 3, 3], [1, 1.7, 3.6], 1.25, 1.1), patch([0.96, -1, 4], [1, -1.4, 4], 1, 0.8)],

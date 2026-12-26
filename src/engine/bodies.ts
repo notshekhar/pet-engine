@@ -45,6 +45,8 @@ export interface TailBuild {
   /** How much thicker a fright makes it. */
   readonly fluffs: number;
   readonly wags: boolean;
+  /** One that hangs and swings (hangingTail.ts): the lift of its root, middle and tip when it runs. */
+  readonly hangs: Vec | null;
   /** Lies in a ring on the back, so its edge has to be drawn. */
   readonly curls: boolean;
 }
@@ -173,7 +175,7 @@ export const CAT: Build = {
   ear: { base: [-0.4, 3.4, 3.7], tip: [-0.6, 6.4, 1.1], wide: 3, narrow: 0.55, blend: 1.6 },
   snout: { from: [3.7, -1.7], to: [3.9, -1.9], wide: 2.5, narrow: 2.5 },
   eye: { wide: 1.95, tall: 2.2, apart: 0.5, down: 0.1, slit: true },
-  tail: { bone: 1.5, size: [1.6, 1.5, 1.3, 0.95], shape: [0, 0, 0], keeps: 0, fluffs: 1, wags: false, curls: false },
+  tail: { bone: 1.5, size: [1.6, 1.5, 1.3, 0.95], shape: [0, 0, 0], keeps: 0, fluffs: 1, wags: false, hangs: null, curls: false },
   voice: "meow", stride: "cat", pants: false,
 };
 

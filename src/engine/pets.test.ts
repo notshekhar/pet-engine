@@ -64,7 +64,8 @@ describe("a pet left alone", () => {
       return far;
     };
     expect(tipSpeed({ do: "rest", pose: "sit", for: 9, t: 0 })).toBeLessThan(3);
-    expect(tipSpeed({ do: "go", x: LEDGE.to - 20, t: 0 })).toBeLessThan(25);
+    // For as large as it is: what hangs from a giraffe sways twice as far as a cat's tail does.
+    expect(tipSpeed({ do: "go", x: LEDGE.to - 20, t: 0 })).toBeLessThan(25 * pet.size);
   });
 
   test("a long-legged one is not pulled up through the edge that it jumps on", () => {

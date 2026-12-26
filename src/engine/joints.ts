@@ -6,6 +6,7 @@ import { bodyAt, forwardOf, sideOf } from "./frame";
 import { LIMBS, isStiff } from "./limbs";
 import type { Pet } from "./pet";
 import { GRAVITY, LEG, type LegPlace, LEGS, STEP, TAIL, TAIL_BONES, TIP_A, TIP_B } from "./skeleton";
+import { swingTail } from "./hangingTail";
 import { flexTail, tailFirmness, tailJoints } from "./tail";
 import { UP, type Vec, add, between, clamp, cross, during, minus, scaled, size, unit } from "./vectors";
 
@@ -126,6 +127,7 @@ const KNEE_GRIP = 0.16;
 
 export function moveJoints(pet: Pet): void {
   const wanted = easedJoints(pet);
+  swingTail(pet, wanted[TAIL]!);
   flyJoints(pet, 0.985);
   const wasTop = LEG.map(({ first }) => pet.before[first]);
   pet.joints = pet.joints.map((joint, i) => between(joint, wanted[i]!, gripOf(i)));
