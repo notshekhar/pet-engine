@@ -30,5 +30,7 @@ jobs:
               with:
                   version: 0.17.1
             - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925 # v1.0.6
-            - run: zig build-lib -dynamic -O ReleaseFast -target x86_64-windows-gnu -femit-bin=ears.node native/ears/ears.zig
+            # PowerShell would take the .node for an argument of its own.
+            - shell: bash
+              run: zig build-lib -dynamic -O ReleaseFast -target x86_64-windows-gnu -femit-bin=ears.node native/ears/ears.zig
             - run: node scripts/try-ears.cjs ears.node
