@@ -1,0 +1,42 @@
+{
+    "name": "pet-engine",
+    "version": "0.1.0",
+    "description": "Small animals that live on a screen: simulated bodies, what goes on in their heads, and how they are drawn.",
+    "repository": "github:notshekhar/pet-engine",
+    "type": "module",
+    "sideEffects": [
+        "*.css",
+        "./src/desktop/page.ts"
+    ],
+    "//exports": "TypeScript as it is: Bun, Vite and the like take it so. `.` runs in any page. desktop/ is for Electron: page.ts in the pets' page, bridge.ts in its preload, the rest in the main process.",
+    "exports": {
+        ".": "./src/index.ts",
+        "./desktop/*": "./src/desktop/*.ts"
+    },
+    "files": [
+        "src",
+        "native",
+        "!src/**/*.test.ts",
+        "!src/**/testing"
+    ],
+    "scripts": {
+        "typecheck": "bun check",
+        "lint": "bun lint src example",
+        "//test": "Some tests watch the pets for many minutes of their time.",
+        "test": "bun check && CI=false bun test --isolate=modules --timeout 90000 src"
+    },
+    "peerDependencies": {
+        "electron": ">=40"
+    },
+    "peerDependenciesMeta": {
+        "electron": {
+            "optional": true
+        }
+    },
+    "devDependencies": {
+        "@types/node": "^26.1.1",
+        "bun-types": "1.5.0",
+        "electron": "40.10.6"
+    },
+    "packageManager": "bun@1.5.0"
+}
