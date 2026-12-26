@@ -15,6 +15,8 @@ export interface PetSettings {
   readonly inCage: boolean;
   /** They hear what the computer plays (desktop/hearing.ts). Only after the person said so. */
   readonly hears: boolean;
+  /** Some of what they say is to be heard too, softly (voice/voices.ts). */
+  readonly speaks: boolean;
   /** Marks every edge they can stand on (page/surfaceMarks.ts). */
   readonly showsSurfaces: boolean;
   /** Draws its bones too: for whoever works on it. A released app never does. */
@@ -32,6 +34,8 @@ export type PetMessage =
   | { readonly kind: "sound"; readonly sound: PetSound }
   /** The person wants something to happen: this, or anything. */
   | { readonly kind: "surprise"; readonly name?: SurpriseName }
+  /** The person wants to draw floors and boxes of their own (page/drawingBoard.ts), or is done with it. */
+  | { readonly kind: "draw" }
   /** The app's own, for what it added to the page (`PageExtra`). */
   | { readonly kind: "app"; readonly message: unknown }
   /** Nobody can see it: the screen is locked or the computer sleeps. */
@@ -49,9 +53,13 @@ export interface PetBridge {
   onSettings(listener: (settings: PetSettings) => void): () => void;
   /** Lets something happen to them now. */
   surprise(): Promise<void>;
+  /** Lets the person draw floors and boxes for them on the screen, until they say that they are done. */
+  drawSurfaces(): Promise<void>;
   /** For the pet's own page, once it listens. */
   ready(): Promise<void>;
   onMessage(listener: (message: PetMessage) => void): () => void;
+  /** One of them is heard for so many seconds: whoever listens to the computer is not to take that for something else. */
+  speaking(seconds: number): Promise<void>;
   /** Clicks go to the pet's window; otherwise they go to what is behind it. */
   catchMouse(on: boolean): Promise<void>;
 }

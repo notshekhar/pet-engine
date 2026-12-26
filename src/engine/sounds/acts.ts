@@ -20,15 +20,15 @@ const hark: Act = (pet, action, want) => {
   return action.t > (action.for ?? 2);
 };
 
-const WHIMPERS = ["eep!", "...", "nope", "mama?"] as const;
+const WHIMPERS: readonly string[] = ["eep!", "...", "nope", "mama?"];
 /** Seconds between two of them. */
 const WHIMPERS_EVERY = 3.1;
 
-function whimper(pet: Pet, action: Action): void {
+function whimper(pet: Pet, action: Action, words: readonly string[]): void {
   action.next ??= 0.5 + chance(pet) * WHIMPERS_EVERY;
   if (action.t < action.next) return;
   action.next += WHIMPERS_EVERY;
-  puff(pet, WHIMPERS[Math.floor(chance(pet) * WHIMPERS.length)]!);
+  puff(pet, words[Math.floor(chance(pet) * words.length)]!);
 }
 
 /** All of it shakes, in bursts: nobody can shiver without a pause. */
@@ -39,13 +39,14 @@ function shiver({ t }: Action, want: Want): void {
 }
 
 /** Flat on the floor, ears back, and its eyes go from there to you and back. */
-const cower: Act = (pet, action, want) => {
+export const cowersWith = (holdsItself: Partial<Want>, words = WHIMPERS): Act => (pet, action, want) => {
   if (action.t === 0) faceIt(pet, action, 0.6);
-  Object.assign(want, { pose: "loaf", isAfraid: true, ears: 1, eyes: 1.35, nod: -0.12, look: action.t % 3.4 > 2.4 ? YOU : towards(action) });
+  Object.assign(want, { pose: "loaf", isAfraid: true, ears: 1, eyes: 1.35, nod: -0.12, look: action.t % 3.4 > 2.4 ? YOU : towards(action) }, holdsItself);
   shiver(action, want);
-  whimper(pet, action);
+  whimper(pet, action, words);
   return action.t > (action.for ?? 4);
 };
+const cower = cowersWith({});
 
 /** Every so many seconds it has to know, and one paw goes down for a moment. */
 const PEEKS = { every: 2.7, from: 1.8 } as const;
@@ -57,7 +58,7 @@ const coverEyes: Act = (pet, action, want) => {
   Object.assign(want, { pose: "sit", isAfraid: true, ears: 1, nod: -0.22, eyes: isPeeking ? 1.3 : 0, look: isPeeking ? towards(action) : null });
   shiver(action, want);
   if (action.t > 0.35) want.paws = [0, 1].map((leg) => ({ leg, quick: 0.07, to: overEye(pet, leg, isPeeking && leg === nearPaw(pet)) }));
-  whimper(pet, action);
+  whimper(pet, action, WHIMPERS);
   return action.t > (action.for ?? 5);
 };
 

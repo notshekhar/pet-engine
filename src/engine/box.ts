@@ -27,7 +27,7 @@ const HOPS_OVER = 21;
 function fits(pet: Pet, world: World, way: number): boolean {
   const [from, to] = roomOf(pet, world);
   const [middle, end] = [pet.x + way * HOPS, pet.x + way * HOPS * 2];
-  return Math.min(middle, end) >= from && Math.max(middle, end) <= to && Math.abs(pet.wool.x - middle) > BOX.wide;
+  return Math.min(middle, end) >= from && Math.max(middle, end) <= to && (!pet.wool.is || Math.abs(pet.wool.x - middle) > BOX.wide);
 }
 
 export function moveBox(pet: Pet): void {

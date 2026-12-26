@@ -7,5 +7,7 @@ export const PET_CHANNELS = {
   save: "pet.save",
   ready: "pet.ready",
   surprise: "pet.surprise",
+  drawSurfaces: "pet.drawSurfaces",
+  speaking: "pet.speaking",
   catchMouse: "pet.catchMouse",
 } as const;

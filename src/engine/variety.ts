@@ -23,11 +23,11 @@ const TASTES: readonly Taste[] = [
   { name: "clown", loves: ["dance", "bubbles", "chaseTail", "rollOver", "tumble", "hello", "shimmy", "armsUp", "bow", "cackle", "guitar"] },
   { name: "cosy", loves: ["loaf", "sit", "groom", "knead", "stretch", "yawn", "washFace", "rub", "sploot", "sulk", "book", "coffee", "sunbathe", "campfire"] },
   { name: "explorer", loves: ["travel", "trot", "sniff", "dig", "peek", "lookOut", "burrow", "guard", "wonder", "box", "plant", "painting", "fishing"] },
-  { name: "player", loves: ["play", "juggle", "fetch", "stalk", "visitWool", "playBow", "box", "bubbles"] },
+  { name: "player", loves: ["play", "juggle", "fetch", "stalk", "visitWool", "bringBall", "playBow", "box", "bubbles"] },
 ];
 
 /** Getting about, resting and working are never too much. */
-const EVERYDAY: ReadonlySet<string> = new Set<IdeaName>(["walk", "trot", "look", "sit", "loaf", "sleep", "goHome", "travel", "visitWool", "work", "groove"]);
+const EVERYDAY: ReadonlySet<string> = new Set<IdeaName>(["walk", "trot", "look", "sit", "loaf", "sleep", "goHome", "travel", "visitWool", "work", "groove", "strut", "whirl", "pogo", "sing", "stomp", "drum", "statue", "moonwalk", "listenIn"]);
 
 /** Seconds until a trick is as much fun as ever, and how much of the fun is left right after it. */
 const FRESH_AFTER = 300;

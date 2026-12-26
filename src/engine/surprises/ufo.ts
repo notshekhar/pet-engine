@@ -1,6 +1,7 @@
 /** Somebody from far away has a look at one of them: up it goes in the light, over the screen, and down again somewhere else. */
 import { setPlan } from "../ideas";
 import { type Pet, type Seeded, chance, pickBetween } from "../pet";
+import { isPenned } from "../pens";
 import { STEP } from "../skeleton";
 import { type World, surfaceUnder } from "../surfaces";
 import { type Vec, clamp } from "../vectors";
@@ -36,7 +37,7 @@ const LONGEST_WAY = 9;
 const STEERS = 2.6;
 
 export function newUfo(pets: readonly Pet[], world: World, by: Seeded): Ufo | null {
-  const able = pets.filter(canCome);
+  const able = pets.filter((pet) => canCome(pet) && !isPenned(pet, world));
   const guest = able[Math.floor(chance(by) * able.length)];
   if (!guest) return null;
   const { left, right, top } = world;

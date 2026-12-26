@@ -1,5 +1,5 @@
 /** Now and then a pet does a whole little story: several things that belong together, with an end. All others come before one comes again. */
-import { bodyOf } from "./animals";
+import { doesEver } from "./doings";
 import { type IdeaName, natureOf } from "./nature";
 import { type Pet, type Plan, chance, pickBetween } from "./pet";
 import { endOf, isUpHigh, isWoolHere, otherSurfaces, somewhere } from "./places";
@@ -69,7 +69,7 @@ const MOST_BETWEEN = 420;
 const ENJOYS = 0.5;
 
 const isFor = (pet: Pet, world: World) => ({ has, isPossible, isSleepy = false }: Story): boolean =>
-  isSleepy === isNight(pet) && (isPossible?.(pet, world) ?? true) && has.every((idea) => !bodyOf(pet).never.includes(idea) && (natureOf(pet).likes[idea] ?? 1) >= ENJOYS);
+  isSleepy === isNight(pet) && (isPossible?.(pet, world) ?? true) && has.every((idea) => doesEver(pet, idea) && (natureOf(pet).likes[idea] ?? 1) >= ENJOYS);
 
 /** What it does in its next story, when it is time for one. */
 export function nextStory(pet: Pet, world: World): readonly Plan[] | null {

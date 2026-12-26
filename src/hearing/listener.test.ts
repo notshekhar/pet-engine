@@ -8,11 +8,15 @@ type LoudAt = (t: number) => number;
 /** Seconds between two labels, as macOS tells them. */
 const LABELS_EVERY = 0.75;
 
+const BANDS = 40;
+/** The lower half of what there is goes with the low notes, and the other half with all of it. `treble`: so much more, or less, of that. */
+const bandsOf = (loud: number, low: number, treble: number): number[] => Array.from({ length: BANDS }, (_, i) => (i < BANDS / 2 ? low : loud + treble) - 15);
+
 /** Plays something: how loud it is, how loud its low notes are, and what macOS takes it for. */
-function play(listener: Listener, seconds: number, { loud, low = (t) => loud(t) - 20, labels = [] }: { loud: LoudAt; low?: LoudAt; labels?: Labels }): void {
+function play(listener: Listener, seconds: number, { loud, low = (t) => loud(t) - 20, treble = 0, labels = [] }: { loud: LoudAt; low?: LoudAt; treble?: number; labels?: Labels }): void {
   for (let i = 0; i < seconds * MOMENTS_PER_SECOND; i++) {
     const t = i / MOMENTS_PER_SECOND;
-    listener.hear({ loud: loud(t), low: low(t) });
+    listener.hear({ loud: loud(t), low: low(t), bands: bandsOf(loud(t), low(t), treble) });
     if (labels.length && i && Math.floor(t / LABELS_EVERY) !== Math.floor((t - 1 / MOMENTS_PER_SECOND) / LABELS_EVERY)) listener.understand(labels);
   }
 }
@@ -57,8 +61,66 @@ describe("what the ears make of a sound", () => {
 
   test("music without drums is calm, however it swells", () => {
     const { listener, told } = newListener();
-    play(listener, 12, { loud: () => -20, low: (t) => -24 + Math.sin(t * 10.5) * 8, labels: [["music", 0.9], ["piano", 0.8]] });
-    expect(told.at(-1)).toEqual({ what: "calmMusic", beat: null });
+    play(listener, 12, { loud: () => -20, low: (t) => -24 + Math.sin(t * 10.5) * 8, treble: -45, labels: [["music", 0.9], ["piano", 0.8]] });
+    expect(told.at(-1)).toMatchObject({ what: "calmMusic", beat: null });
+    expect(told.at(-1)!.tune).toMatchObject({ style: "soft" });
+    expect(told.at(-1)!.tune!.energy).toBeLessThan(0.3);
+  });
+
+  test("a song that is too fast to follow is still one to dance to, and its kick drum is no gun", () => {
+    const { listener, told, names } = newListener();
+    const drums: LoudAt = (t) => -11 - (t % 0.19) * 40;
+    play(listener, 12, { loud: drums, low: drums, labels: [["music", 0.9], ["drum_kit", 0.8], ["gunshot_gunfire", 0.65], ["electric_guitar", 0.7]] });
+    expect(new Set(names())).toEqual(new Set(["start", "music"]));
+    expect(told.at(-1)).toMatchObject({ what: "music", tune: { style: "rock" } });
+    expect(told.at(-1)!.tune!.energy).toBeGreaterThan(0.75);
+  });
+
+  test("wild music without a beat to follow is danced to all the same", () => {
+    const { listener, told } = newListener();
+    // Hits that come when they like, never evenly.
+    const since = (t: number): number => {
+      let [at, gap] = [0, 0.2];
+      for (let i = 1; at + gap <= t; i++) [at, gap] = [at + gap, 0.12 + ((i * i * 37) % 29) / 90];
+      return t - at;
+    };
+    const hits: LoudAt = (t) => -9 - Math.min(30, since(t) * 60);
+    play(listener, 14, { loud: hits, low: () => -30, labels: [["music", 0.9], ["drum_kit", 0.8]] });
+    expect(told.at(-1)).toMatchObject({ what: "music", beat: null });
+  });
+
+  /** Half a second from one drum to the next. */
+  const drumming = (hit: number): LoudAt => (t) => hit - Math.min(30, (t % 0.5) * 90);
+
+  test("a song that is turned down is the same song", () => {
+    const heardAt = (hit: number): HeardSound => {
+      const { listener, told } = newListener();
+      play(listener, 14, { loud: drumming(hit), low: drumming(hit - 4), labels: [["music", 0.9]] });
+      return told.at(-1)!;
+    };
+    const [loud, quiet] = [heardAt(-9), heardAt(-29)];
+    expect(quiet.what).toBe("music");
+    expect(quiet.beat!.every).toBeCloseTo(loud.beat!.every, 2);
+    expect(quiet.tune!.energy).toBeCloseTo(loud.tune!.energy, 1);
+  });
+
+  test("whoever raps is no television: there is a beat to it", () => {
+    const { listener, names } = newListener();
+    play(listener, 20, { loud: drumming(-10), low: drumming(-12), labels: [["speech", 0.85], ["music", 0.5]] });
+    expect(names()).toContain("music");
+    expect(names()).not.toContain("talk");
+  });
+
+  test("a loud song that begins is nothing to jump at", () => {
+    const { listener, names } = newListener();
+    play(listener, 6, { loud: drumming(-4), low: drumming(-6), labels: [["music", 0.9]] });
+    expect(names()).not.toContain("fright");
+  });
+
+  test("a flute over a deep drone is no horror film", () => {
+    const { listener, names } = newListener();
+    play(listener, 40, { loud: () => -22, low: () => -24, labels: [["music", 0.9], ["flute", 0.8], ["theremin", 0.5]] });
+    expect(names()).not.toContain("horror");
   });
 
   test("whispers over a drone, and then a scream: it is a horror film, until it is quiet for a while", () => {

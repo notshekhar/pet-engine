@@ -6,12 +6,13 @@
  * its place in it. That cannot stretch or fold up, and the pet keeps its speed and its spin.
  */
 import { bodyOf } from "./animals";
-import { type Chain, LOOSE, type LooseName, earJoints, limb } from "./bodies";
+import { type Chain, type LooseName, earJoints, limb, looseLeg, pairOf } from "./bodies";
 import { flyJoints, posedJoints } from "./joints";
 import { type Hit, SAGS_OFF, harder, reachOf, stopAtWalls, strengthOf, stun } from "./crash";
 import { type Loose, type Pet, chase, still } from "./pet";
 import { CHEST, EAR_A, GRAVITY, HEAD, HIP, JOINTS, LEG, LEGS, NECK, STEP, TAIL, TIP_B, WEIGHT, middleOfWeight } from "./skeleton";
 import { type World, lowestOf, surfaceAt, surfaceUnder } from "./surfaces";
+import { isStiff } from "./limbs";
 import { flexTail } from "./tail";
 import { type Axes, axesOf, eachAxis, turnAxes, turnBetween } from "./turning";
 import { UP, type Vec, add, between, clamp, cross, dot, minus, mix, nearestTurn, scaled, size, unit } from "./vectors";
@@ -53,9 +54,9 @@ function restNow(pet: LoosePet): readonly Vec[] {
   const joints = [...rest];
   LEG.forEach(({ front, side, first }, i) => {
     const beat = (t * KICKS + KICK_STARTS[i]!) * Math.PI * 2;
-    const angles = LOOSE[shape][front ? "front" : "hind"].map((angle, k) => angle + Math.sin(beat - k * 0.9) * KICK_SWINGS[k]! * kick.at);
+    const angles = looseLeg(shape, front, body.limbs).map((angle, k) => angle + Math.sin(beat - k * 0.9) * KICK_SWINGS[k]! * kick.at);
     const splay = (1 + Math.cos(beat)) * 0.35 * side * kick.at;
-    limb(rest[first]!, body.bones, angles).forEach((joint, k) => { joints[first + k] = add(joint, [0, 0, splay * k]); });
+    limb(rest[first]!, body.bones[pairOf(front)], angles).forEach((joint, k) => { joints[first + k] = add(joint, [0, 0, splay * k]); });
   });
   return joints;
 }
@@ -71,6 +72,10 @@ export function goLoose(pet: Pet, shape: LooseName): void {
   leaveFloor(pet);
 }
 
+/** A cat hangs by its neck like a kitten. On hooves it is lifted as it stands, with its legs dangling: upright it would seem to walk on two. */
+const isLifted = (pet: Pet): boolean => isStiff(bodyOf(pet).limbs);
+export const hangLoose = (pet: Pet): void => goLoose(pet, isLifted(pet) ? "fall" : "hang");
+
 /** What it hung by has let go: the falling shape lies along the spine, which hung down. */
 export function letFall(pet: Pet): void {
   const { loose } = pet;
@@ -84,13 +89,14 @@ export function letFall(pet: Pet): void {
 /** Its weight pulls its hips down, and what it hangs by its neck up. */
 export function hangFrom(pet: Pet): void {
   if (!pet.loose) return;
-  if (pet.loose.shape !== "hang") goLoose(pet, "hang");
+  if (pet.loose.shape !== "hang" && !isLifted(pet)) goLoose(pet, "hang");
   pet.loose.blownAt = pet.step;
-  const pull = HANGS_BY * STEP * STEP;
+  if (isLifted(pet)) return void (isLoose(pet) && holdLevel(pet, 0));
+  const pull = HANGS_BY * pet.size * STEP * STEP;
   pet.before[NECK] = add(pet.before[NECK]!, UP, -pull);
   pet.before[HIP] = add(pet.before[HIP]!, UP, (pull * WEIGHT[NECK]!) / WEIGHT[HIP]!);
 }
-/** In cm a second squared. */
+/** For a cat, in cm a second squared. */
 const HANGS_BY = 2600;
 
 /** Finds how the shape has to be turned to lie over the joints best, starting from how it lay a step ago. */
@@ -122,8 +128,9 @@ function levelHead(pet: LoosePet, goals: Vec[]): Vec[] {
   const level = axesOf(mix(pet.yawGoal, Math.PI / 2, 0.35), 0);
   const [ahead, , across] = eachAxis(level, (axis, k) => unit(between(pet.loose.turned[k], axis, pet.loose.level)));
   const side = unit(add(across, ahead, -dot(across, ahead)));
-  goals[HEAD] = add(add(goals[NECK]!, ahead, 3), cross(side, ahead), 4);
-  goals.splice(EAR_A, 4, ...earJoints(bodyOf(pet).ear, goals[HEAD], ahead, side));
+  const { neck, ear } = bodyOf(pet);
+  goals[HEAD] = add(add(goals[NECK]!, ahead, 3 * neck), cross(side, ahead), 4 * neck);
+  goals.splice(EAR_A, 4, ...earJoints(ear, goals[HEAD], ahead, side));
   return goals;
 }
 
@@ -211,6 +218,12 @@ function spinTo(pet: LoosePet, spin: Vec, share: number): void {
   pet.before = pet.before.map((joint, i) => add(joint, cross(change, minus(pet.joints[i]!, middle)), -STEP));
 }
 
+/** Turns it upright in whatever holds it. A back that is held level has all the weight of the hips to carry. */
+function holdLevel(pet: LoosePet, wriggle: number): void {
+  const [speed, share] = isLifted(pet) ? [18, 30] : [6, 9];
+  spinTo(pet, scaled(turnBetween(pet.loose.turned, axesOf(pet.yawGoal + wriggle, 0)), speed), share * STEP);
+}
+
 /** Nose down by this much when it lands, so that the front paws are always the first to touch. */
 const LANDS_DIPPED = 0.55;
 
@@ -268,7 +281,7 @@ export function moveLoose(pet: LoosePet, world: World): void {
     pet.joints[NECK] = [hold.x, hold.y, pet.z];
     // It keeps its face to you while it swings, and wriggles to get free.
     const wriggle = Math.sin(loose.t * KICKS * Math.PI) * 0.3 * loose.kick.at;
-    spinTo(pet, scaled(turnBetween(loose.turned, axesOf(pet.yawGoal + wriggle, 0)), 6), 9 * STEP);
+    holdLevel(pet, wriggle);
   } else if (!pet.limp && !loose.stun.left && !isBlown(pet)) rightItself(pet);
   followJoints(pet, world);
   if (hold || pet.limp || loose.stun.left || isBlown(pet)) return;

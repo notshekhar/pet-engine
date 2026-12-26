@@ -2,6 +2,7 @@
 import { facing, wayOf } from "./expressions";
 import { letGo } from "./hand";
 import { fall, goLoose } from "./loose";
+import { inOwnUnits } from "./ownUnits";
 import type { Pet } from "./pet";
 import { type World, movePet, moveWoolAlong } from "./surfaces";
 import type { Vec } from "./vectors";
@@ -22,15 +23,17 @@ function crossOver(pet: Pet, by: Crossing): void {
 
 /** Onto the large floor: from here on it runs after your pointer. */
 export function stepOntoFloor(pet: Pet, by: Crossing, before: World): void {
-  letGo(pet, before);
+  inOwnUnits(pet, (own) => letGo(pet, own.world(before)));
   crossOver(pet, by);
 }
 
 /** Another one has come to live here: it falls in from the top of the screen. */
 export function dropIn(pet: Pet, world: World): void {
   movePet(pet, [0, Math.max(0, world.top - UNDER_TOP - pet.floor), 0]);
-  goLoose(pet, "fall");
-  fall(pet, world);
+  inOwnUnits(pet, (own) => {
+    goLoose(pet, "fall");
+    fall(pet, own.world(world));
+  });
 }
 /** In cm. */
 const UNDER_TOP = 30;
@@ -44,5 +47,5 @@ export function dropFromFloor(pet: Pet, by: Crossing, after: World): void {
     pet.yawGoal = facing(wayOf(pet), 0.3);
     goLoose(pet, "fall");
   }
-  fall(pet, after);
+  inOwnUnits(pet, (own) => fall(pet, own.world(after)));
 }

@@ -56,7 +56,7 @@ export function thrownNow(before: Held, pets: readonly Pet[]): Alarm | null {
 export const lookThere = (x: number, y: number): Alarm => ({ thrown: null, at: [x, y, 0], speed: 0, t: 0, still: 0, flinched: [] });
 
 /** A jump, a fall or somebody's turn to be carried off is finished first. */
-const BUSY: ReadonlySet<ActionName> = new Set(["jump", "land", "travel"]);
+const BUSY: ReadonlySet<ActionName> = new Set(["jump", "flinch", "land", "travel"]);
 
 /** Moves it on. True when it is over, and everybody goes back to whatever they like. */
 export function stepAlarm(alarm: Alarm, pets: readonly Pet[], world: World): boolean {
@@ -76,7 +76,7 @@ export function stepAlarm(alarm: Alarm, pets: readonly Pet[], world: World): boo
     else if (isStaring && alarm.t > LOOKS_AFTER + i * EACH_LATER) have(pet, { do: "stare" });
   });
   if (!alarm.thrown) return alarm.t > LOOKS_FOR ? finish(pets) : false;
-  if (alarm.t > STARES_FOR) runAfter(alarm, watching, world);
+  if (alarm.t > STARES_FOR) runAfter(alarm, watching.filter((pet) => isAfter(alarm.thrown!, pet)), world);
   if (alarm.t < LONGEST && alarm.still < DONE_AFTER) return false;
   return arrive(alarm, pets);
 }
@@ -87,8 +87,11 @@ const isFlinching = ({ thrown, at, speed, flinched }: Alarm, pet: Pet): boolean 
 function flinch(alarm: Alarm, pet: Pet): void {
   alarm.flinched = [...alarm.flinched, pet];
   pet.fluff.at = 1.7;
-  setPlan(pet, [{ do: "jump", high: 11 }]);
+  setPlan(pet, [{ do: "flinch", high: 11 }]);
 }
+
+/** Who runs after it: everybody after one of them, and after a toy only who knows what it is for. */
+const isAfter = ({ what, pet }: Thrown, one: Pet): boolean => what === "pet" || one.wool.is === pet.wool.is;
 
 /** To where it is going to be: whatever is under it. */
 function runAfter({ at, thrown }: Alarm, watching: readonly Pet[], world: World): void {

@@ -54,14 +54,16 @@ const MAKES_ROOM = 1.5;
 
 const isWord = ({ says }: Puff): boolean => says.length > 1 && says !== "hit" && says !== "dust";
 
-/** Over the tips of its ears, however long they are. */
+/** Over its hair and the tips of its ears and horns, however long they are. */
 function wordsHeight(pet: Pet): number {
-  const { base, tip } = bodyOf(pet).ear;
-  return Math.max(11, base[1] + tip[1] + 1);
+  const { ear, horns, mane } = bodyOf(pet);
+  return Math.max(11, (mane?.round ?? 0) + 4, ...[ear, ...(horns ? [horns] : [])].map(({ base, tip }) => base[1] + tip[1] + 1));
 }
 
-export function puff(pet: Pet, says: string): void {
+/** `above`: how much further up, for one that is just about to jump. */
+export function puff(pet: Pet, says: string, above = 0): void {
   const head = pet.joints[HEAD]!;
   if (says.length > 1) for (const said of pet.puffs.filter(isWord)) said.t = Math.max(said.t, MAKES_ROOM);
-  pet.puffs.push({ says, x: head[0] + pickBetween(pet, -4, 4), y: head[1] + wordsHeight(pet), z: head[2], t: 0, way: pickBetween(pet, -1, 1) });
+  if (says.length > 1) pet.said = says;
+  pet.puffs.push({ says, x: head[0] + pickBetween(pet, -4, 4), y: head[1] + wordsHeight(pet) + above, z: head[2], t: 0, way: pickBetween(pet, -1, 1) });
 }

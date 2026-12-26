@@ -84,8 +84,8 @@ function getWet(cloud: Cloud, world: World, by: Seeded, flashes: boolean): void 
     if (!isDoing(guest, "shakeOff") && !isDoing(guest, "stare") && !isDoing(guest, "sneeze")) setPlan(guest, [{ do: "shakeOff" }, { do: "sneeze" }, { do: "stare" }]);
     return;
   }
-  if (flashes) return setPlan(guest, [{ do: "jump", high: 16 }]);
-  if (isDoing(guest, "jump") || isDoing(guest, "land")) return;
+  if (flashes) return setPlan(guest, [{ do: "flinch", high: 16 }]);
+  if (isDoing(guest, "jump") || isDoing(guest, "flinch") || isDoing(guest, "land")) return;
   if (t > GIVES_UP) return have(guest, { do: "drip" });
   if (t > cloud.runsUntil) {
     const [from, to] = roomOf(guest, world);

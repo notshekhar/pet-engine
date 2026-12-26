@@ -19,6 +19,8 @@ export interface TouchDeps {
   readonly catchMouse: (on: boolean) => void;
   /** Whether a point is on something the app added. */
   readonly isOnExtra: (at: At) => boolean;
+  /** Every click is for the page now, wherever it lands. */
+  readonly wantsAll?: () => boolean;
   /** A pet was clicked, or what the app added: then it is null. */
   readonly onClick: (pet: Pet | null) => void;
   /** The lock of their cage was clicked. */
@@ -50,6 +52,11 @@ export class Touch {
   /** The pointer is on a pet, or on what the app added to it. */
   get isOverPet(): boolean {
     return this.#over?.what === "pet" || this.#over?.what === "extra";
+  }
+
+  /** A button is down, and it is on something of theirs. */
+  get isPressing(): boolean {
+    return this.#press !== null;
   }
 
   #follows(life: PetLife): boolean {
@@ -98,7 +105,7 @@ export class Touch {
   look(): void {
     const life = this.#deps.life();
     this.#over = life ? this.#overIn(life) : null;
-    const wantsMouse = this.#over !== null || this.#press !== null;
+    const wantsMouse = this.#over !== null || this.#press !== null || this.#deps.wantsAll?.() === true;
     document.documentElement.style.cursor = this.#press?.isHolding ? "grabbing" : this.#over?.pet ? "grab" : this.#over ? "pointer" : "";
     if (wantsMouse === this.#hasMouse) return;
     this.#hasMouse = wantsMouse;

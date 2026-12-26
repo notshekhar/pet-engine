@@ -4,6 +4,7 @@ import type { PetKind } from "./animals";
 import { fearOf } from "./heights";
 import { newPet } from "./newPet";
 import type { ActionName, Pet } from "./pet";
+import { otherSurfaces } from "./places";
 import { STEP } from "./skeleton";
 import { stepPet } from "./step";
 import type { Surface, World } from "./surfaces";
@@ -88,5 +89,22 @@ describe("at the edge of something high", () => {
     const { did, stoodOn } = goes(petOn(HIGH, "persian"), DOCK, desk(HIGH), "run");
     expect(did).not.toContain("dare");
     expect(stoodOn.at(-1)).toBe(DOCK.y);
+  });
+
+  // Its way down is a narrow gap between two windows: the flattest jump would end on the other window, or past the Dock.
+  const NEXT_TO_IT: Surface = { id: "window:3", from: 60, to: 420, y: 190 };
+  const RIGHT: Surface = { id: "window:4", from: 480, to: 850, y: 300 };
+
+  test("it hops higher to come down steeper, where there is not much room beside it", () => {
+    const { stoodOn } = goes(petOn(RIGHT, "black"), DOCK, desk(NEXT_TO_IT, RIGHT), "run");
+    expect(stoodOn).toEqual([RIGHT.y, DOCK.y]);
+  });
+
+  test("nobody goes where there is no way back from", () => {
+    // As wide as the screen: whoever is up there stays there.
+    const FULL: Surface = { id: "window:5", from: 0, to: 890, y: 300 };
+    const ids = (world: World): string[] => otherSurfaces(petOn(DOCK, "black"), world).map(({ id }) => id);
+    expect(ids(desk(RIGHT))).toContain(RIGHT.id);
+    expect(ids(desk(FULL))).not.toContain(FULL.id);
   });
 });

@@ -14,6 +14,21 @@ jobs:
             - uses: oven-sh/setup-bun@v2
               with:
                   bun-version: 1.5.0
+            - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              with:
+                  version: 0.17.1
             - run: bun install --frozen-lockfile
             - run: bun run lint
             - run: bun run test
+
+    # A sound card that is none, a tune played on it, and the ears.
+    windows-ears:
+        runs-on: windows-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+              with:
+                  version: 0.17.1
+            - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925 # v1.0.6
+            - run: zig build-lib -dynamic -O ReleaseFast -target x86_64-windows-gnu -femit-bin=ears.node native/ears/ears.zig
+            - run: node scripts/try-ears.cjs ears.node

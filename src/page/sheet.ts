@@ -8,8 +8,10 @@ export class Sheet {
   readonly #canvas = document.createElement("canvas");
   readonly ink: CanvasRenderingContext2D;
 
-  constructor(name: string, parent: HTMLElement) {
+  /** `layer`: what has a higher number is in front of it. */
+  constructor(name: string, parent: HTMLElement, layer: number) {
     this.#canvas.className = name;
+    this.layer = layer;
     const ink = this.#canvas.getContext("2d");
     if (!ink) throw new Error("There is no canvas to draw a pet on");
     this.ink = ink;
@@ -32,7 +34,7 @@ export class Sheet {
     this.#canvas.remove();
   }
 
-  putBehind(isBehind: boolean): void {
-    this.#canvas.style.zIndex = isBehind ? "0" : "2";
+  set layer(layer: number) {
+    if (this.#canvas.style.zIndex !== String(layer)) this.#canvas.style.zIndex = String(layer);
   }
 }

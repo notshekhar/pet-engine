@@ -1,6 +1,7 @@
 /** A balloon comes down on its string. Somebody has to take it in its mouth, and then it is on its way up. Until there is a pop. */
 import { setPlan } from "../ideas";
 import { hangFrom, letFall } from "../loose";
+import { isPenned } from "../pens";
 import { type Pet, type Seeded, chance, pickBetween } from "../pet";
 import { HEAD, STEP } from "../skeleton";
 import type { World } from "../surfaces";
@@ -31,7 +32,7 @@ const LONGEST_WAIT = 16;
 export const POPS_FOR = 0.5;
 
 export function newBalloon(pets: readonly Pet[], world: World, by: Seeded): Balloon | null {
-  const able = pets.filter(canCome);
+  const able = pets.filter((pet) => canCome(pet) && !isPenned(pet, world));
   const guest = able[Math.floor(chance(by) * able.length)];
   if (!guest) return null;
   const x = clamp(guest.x + pickBetween(by, -90, 90), world.left + 40, world.right - 40);

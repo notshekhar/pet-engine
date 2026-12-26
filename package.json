@@ -1,6 +1,6 @@
 {
     "name": "pet-engine",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Small animals that live on a screen: simulated bodies, what goes on in their heads, and how they are drawn.",
     "repository": "github:notshekhar/pet-engine",
     "type": "module",
@@ -21,7 +21,7 @@
     ],
     "scripts": {
         "typecheck": "bun check",
-        "lint": "bun lint src example",
+        "lint": "bun lint src example scripts",
         "//test": "Some tests watch the pets for many minutes of their time.",
         "test": "bun check && CI=false bun test --isolate=modules --timeout 90000 src"
     },

@@ -5,7 +5,7 @@
 import type { Act } from "./actions";
 import { YOU, facing, nearPaw, puff } from "./expressions";
 import { type Pet, type Plan, chance, pickBetween } from "./pet";
-import { type Temper, temperOf } from "./sounds/temper";
+import { type Temper, temperOf } from "./families";
 import { type Surface, type World, jumpTo, roomOf } from "./surfaces";
 import { clamp } from "./vectors";
 

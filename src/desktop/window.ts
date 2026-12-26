@@ -69,6 +69,8 @@ export class PetWindow {
         sandbox: false,
         // It is never in front, and still has to move.
         backgroundThrottling: false,
+        // Nobody has to click on a pet before it may meow.
+        autoplayPolicy: "no-user-gesture-required",
       },
     });
     this.#window = window;

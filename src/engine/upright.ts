@@ -1,6 +1,7 @@
 /** What a pet does on its hind legs. It sits, pushes itself up, and from then on its weight has to stay over its feet. */
 import type { Act } from "./actions";
 import { bodyOf } from "./animals";
+import { standsUp } from "./bodies";
 import { YOU, facing, wayOf } from "./expressions";
 import { forwardOf, sideOf } from "./frame";
 import type { Action, Pet, Want } from "./pet";
@@ -28,6 +29,11 @@ const HANGING: Vec = [4.2, -4.4, 2];
  */
 export function onHindLegs(pet: Pet, action: Action, want: Want, until: number, act: (up: number) => void): boolean {
   const { t } = action;
+  if (!standsUp(bodyOf(pet))) {
+    // As tall as it gets on all four. That is further than most of them see from two.
+    want.pose = "alert";
+    return t > until;
+  }
   const top = GATHERS + RISES;
   want.pose = "sit";
   if (t < GATHERS) {

@@ -22,6 +22,8 @@ const LOOKS_EVERY = 500;
 const STAYS_FOR = 8;
 /** It could not listen. After so many looks it tries once more. */
 const TRIES_AGAIN = 60;
+/** What a pet calls is still in the computer's sound for this long, in milliseconds, and in what is made of it (native/ears/understanding.zig). */
+const ECHOES = { inSound: 400, inLabels: 2000 } as const;
 /** How much of the side it comes from is new with each moment. */
 const SIDE_FOLLOWS = 0.05;
 
@@ -35,12 +37,14 @@ export class Hearing {
   #waits = 0;
   #players: readonly number[] = [];
   #side = 0;
+  /** Until when one of the pets is to be heard itself. */
+  #coveredUntil = 0;
 
   constructor(deps: HearingDeps) {
     this.#deps = deps;
-    this.#listener = new Listener(({ what, beat }) => {
+    this.#listener = new Listener((heard) => {
       const area = deps.area();
-      if (area) deps.tell({ what, beat, ...soundPlace(area, deps.windows(), this.#players, this.#side) });
+      if (area) deps.tell({ ...heard, ...soundPlace(area, deps.windows(), this.#players, this.#side) });
     });
   }
 
@@ -48,6 +52,15 @@ export class Hearing {
     if (isOn === (this.#timer !== null)) return;
     if (isOn) this.#start();
     else this.#stop();
+  }
+
+  /** For so many seconds one of the pets calls. The computer plays that too, and none of them is to jump at it. */
+  coverFor(seconds: number): void {
+    this.#coveredUntil = Math.max(this.#coveredUntil, Date.now() + seconds * 1000);
+  }
+
+  #isCovered(echo: number): boolean {
+    return Date.now() < this.#coveredUntil + echo;
   }
 
   #start(): void {
@@ -64,6 +77,7 @@ export class Hearing {
   }
 
   #look(): void {
+    if (this.#isCovered(ECHOES.inLabels)) return;
     const players = this.#deps.ears.players();
     this.#quietFor = players.length ? 0 : this.#quietFor + 1;
     if (players.length) this.#players = players;
@@ -85,9 +99,10 @@ export class Hearing {
   }
 
   readonly #hear: OnHeard = (what, value) => {
+    if (this.#isCovered(what === "labels" ? ECHOES.inLabels : ECHOES.inSound)) return;
     if (what === "labels") return this.#listener.understand(value);
-    const [loud, side, low] = value;
+    const [loud, side, low, bands] = value;
     this.#side += (side - this.#side) * SIDE_FOLLOWS;
-    this.#listener.hear({ loud, low });
+    this.#listener.hear({ loud, low, bands });
   };
 }

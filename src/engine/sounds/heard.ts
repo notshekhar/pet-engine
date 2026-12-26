@@ -8,6 +8,16 @@ export interface Beat {
   readonly next: number;
 }
 
+/** What a song is like. `plain`: nothing in particular. */
+export type Style = "rock" | "club" | "soft" | "plain";
+export interface Tune {
+  /** From 0, a lonely piano, to 1, all that a band has. It goes up and down within a song. */
+  readonly energy: number;
+  readonly style: Style;
+}
+/** For whoever says that there is music, and not what it is like. */
+export const SOME_TUNE: Tune = { energy: 0.5, style: "plain" };
+
 /** These go on, and are told again every REMINDS seconds for as long as they do. */
 export const LASTING = { horror: true, music: true, calmMusic: true, talk: true } as const satisfies Partial<Record<SoundName, true>>;
 export const REMINDS = 1;

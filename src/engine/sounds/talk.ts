@@ -5,7 +5,7 @@ import { type Action, type Look, type Pet, type Plan, chance, pickBetween } from
 import { STEP } from "../skeleton";
 import { type Vec, during } from "../vectors";
 import { OVER_AFTER } from "./heard";
-import { type Family, familyOf } from "./temper";
+import { type Family, familyOf } from "../families";
 
 /** Somebody who talks right now. */
 export interface Voice {
@@ -45,9 +45,14 @@ const watch: Act = (pet, action, want) => {
 const WORDS: Record<Family, readonly string[]> = {
   cat: ["mhm", "mrow?", "no way", "really?"],
   dog: ["woof?", "uh-huh!", "go on!", "right?"],
-  rabbit: ["hm?", "oh!", "mhm"],
+  bigCat: ["hrrm.", "go on.", "hmph"],
+  nibbler: ["hm?", "oh!", "mhm"],
   fox: ["heh", "sure...", "oh?"],
-  redPanda: ["ooh", "hm?", "wow"],
+  bear: ["ooh", "hm?", "wow"],
+  horse: ["neigh?", "nay!", "pfrr"],
+  herd: ["mm-hm", "oh my", "hmmm", "no!"],
+  pig: ["oink?", "snrk", "ooh!"],
+  elephant: ["noted.", "toot?", "I remember"],
 };
 
 /** Has waited for a pause to say something too. */
@@ -65,5 +70,8 @@ const reply: Act = (pet, action, want) => {
 
 export const TALKED_TO = { watch, reply };
 
-/** Now and then one of them has a look at what is on. */
-export const talkIdeas = ({ voice }: Pet): [name: "watch", weight: number, plan: () => readonly Plan[]][] => (voice ? [["watch", 5, () => [{ do: "watch", at: voice.at, for: 8 }]]] : []);
+/** What is on is more interesting than most of what there is to do. */
+export const talkIdeas = ({ voice }: Pet): [name: "watch" | "comment", weight: number, plan: () => readonly Plan[]][] => (voice ? [
+  ["watch", 14, () => [{ do: "watch", at: voice.at, for: 8 }]],
+  ["comment", 7, () => [{ do: "watch", at: voice.at, for: 3 }, { do: "reply", at: voice.at }, { do: "watch", at: voice.at, for: 3 }]],
+] : []);

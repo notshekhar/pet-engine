@@ -1,7 +1,7 @@
-/** The ball of wool, its thread, and its shadow. */
+/** The ball of wool, its thread, and its shadow; or a dog's ball. */
 import type { Pet, Wool } from "../engine/pet";
 import { threadStart, woolSize } from "../engine/thread";
-import { type Vec, add, clamp, scaled } from "../engine/vectors";
+import { type Vec, add, clamp, scaled, unit } from "../engine/vectors";
 import { type Camera, look } from "./camera";
 import { OUTLINE_INK } from "./painter";
 import { disc } from "./trace";
@@ -19,6 +19,11 @@ const WOOL_INKS: readonly WoolInk[] = [
   { ball: "#f2b03d", strand: "#b97a14", lit: "#ffe0a3" },
   { ball: "#46b98a", strand: "#1f805b", lit: "#a8ead0" },
   { ball: "#a478ee", strand: "#6f45b8", lit: "#d8c3ff" },
+  { ball: "#f2803d", strand: "#b4511a", lit: "#ffc9a6" },
+  { ball: "#35b8c9", strand: "#157f8e", lit: "#a6e9f1" },
+  { ball: "#9cc23f", strand: "#668519", lit: "#d9eda4" },
+  { ball: "#e271c4", strand: "#a43f8a", lit: "#fac2ea" },
+  { ball: "#a9764f", strand: "#70482a", lit: "#dcb898" },
 ];
 
 const flat = (camera: Camera, point: Vec): [number, number] => {
@@ -38,10 +43,22 @@ const STRANDS: readonly (readonly Vec[])[] = [0, 1, 2].flatMap((axis) =>
   ),
 );
 
-export function drawWool(ink: CanvasRenderingContext2D, { wool }: Pet, camera: Camera, number: number): void {
-  const colors = WOOL_INKS[number % WOOL_INKS.length]!;
+/** Once round a tennis ball, and it never crosses itself. */
+const SEAM: readonly Vec[] = Array.from({ length: 49 }, (_, i): Vec => {
+  const turn = (i / 48) * Math.PI * 2;
+  return unit([0.72 * Math.cos(turn) + 0.28 * Math.cos(3 * turn), 0.72 * Math.sin(turn) - 0.28 * Math.sin(3 * turn), 0.9 * Math.sin(2 * turn)]);
+});
+const BALL_INK: WoolInk = { ball: "#d3e44a", strand: "#f6f8e4", lit: "#f6f8e4" };
+
+export function drawToy(ink: CanvasRenderingContext2D, { wool }: Pet, camera: Camera): void {
   drawShadow(ink, wool, camera);
+  if (wool.is === "ball") return drawBall(ink, wool, camera, BALL_INK, [SEAM]);
+  const colors = WOOL_INKS[(wool.ink ?? 0) % WOOL_INKS.length]!;
   drawThread(ink, wool, camera, colors.ball);
+  drawBall(ink, wool, camera, colors, STRANDS);
+}
+
+function drawBall(ink: CanvasRenderingContext2D, wool: Wool, camera: Camera, colors: WoolInk, lines: readonly (readonly Vec[])[]): void {
   const [x, y] = flat(camera, [wool.x, wool.y, wool.z]);
   const radius = woolSize(wool);
   ink.save();
@@ -51,14 +68,17 @@ export function drawWool(ink: CanvasRenderingContext2D, { wool }: Pet, camera: C
   ink.fillStyle = colors.ball;
   disc(ink, 0, 0, radius);
   ink.clip();
-  drawStrands(ink, wool, camera, radius, colors);
+  drawLines(ink, wool, camera, colors, lines);
   ink.restore();
 }
 
-function drawStrands(ink: CanvasRenderingContext2D, { turned: [a, b, c] }: Wool, camera: Camera, radius: number, { strand: dark, lit }: WoolInk): void {
+/** What is seen of the lines on it. A single one is a seam. */
+function drawLines(ink: CanvasRenderingContext2D, wool: Wool, camera: Camera, { strand: dark, lit }: WoolInk, lines: readonly (readonly Vec[])[]): void {
+  const radius = woolSize(wool);
+  const [a, b, c] = wool.turned;
   const place = ([x, y, z]: Vec): Vec => look({ ...camera, x: 0 }, scaled(add(add(scaled(a, x), b, y), c, z), radius));
-  ink.lineWidth = 0.4;
-  STRANDS.forEach((strand, i) => {
+  ink.lineWidth = lines.length > 1 ? 0.4 : 0.7;
+  lines.forEach((strand, i) => {
     ink.strokeStyle = i % 5 === 2 ? lit : dark;
     ink.beginPath();
     let isDrawing = false;
@@ -92,7 +112,8 @@ function drawShadow(ink: CanvasRenderingContext2D, wool: Wool, camera: Camera): 
   const { floor } = wool;
   const [x, y] = flat(camera, [wool.x, floor, wool.z]);
   ink.fillStyle = `rgb(0 0 0 / ${0.26 * clamp(1 - (wool.y - floor) / 60, 0, 1)})`;
-  disc(ink, x + 0.8, y, 4.8, 4.8 * camera.sin + 0.4);
+  const wide = woolSize(wool) * 0.83;
+  disc(ink, x + 0.8, y, wide, wide * camera.sin + 0.4);
 }
 
 /** The part of the glass the wool and its thread take up, in cm. */

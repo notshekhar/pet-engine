@@ -6,7 +6,7 @@ import { type World, roomOf, surfaceAt } from "../surfaces";
 import { type Vec, clamp } from "../vectors";
 import { OVER_AFTER } from "./heard";
 import type { Heard, Listeners } from "./listeners";
-import { temperOf } from "./temper";
+import { temperOf } from "../families";
 
 /** They huddle, and hide their eyes. */
 export function hearHorror({ hearing, pets, t }: Listeners, { at }: Heard, world: World, stopGames: () => void): void {
@@ -19,7 +19,7 @@ export function hearHorror({ hearing, pets, t }: Listeners, { at }: Heard, world
 
 const AFRAID: ReadonlySet<ActionName> = new Set(["cower", "coverEyes"]);
 /** First things first. */
-const FINISHES: ReadonlySet<ActionName> = new Set(["jump", "land", "travel"]);
+const FINISHES: ReadonlySet<ActionName> = new Set(["jump", "flinch", "land", "travel"]);
 /** From one to the next when they huddle, in cm. */
 const HUDDLED = 32;
 /** The brave one goes so far ahead of them to have a look, and comes back faster. */
@@ -54,5 +54,5 @@ function scaredPlan(pet: Pet, spot: number, at: Vec, world: World): Plan[] {
   const hides: Plan = { do: chance(pet) < (temperOf(pet) === "shy" ? 0.65 : 0.25) ? "coverEyes" : "cower", at, for: pickBetween(pet, 4, 8) };
   if (temperOf(pet) !== "bold") return [back, hides];
   const ahead = clamp(spot + Math.sign(at[0] - spot || 1) * GOES_AHEAD, ...roomOf(pet, world));
-  return [{ do: "go", x: ahead }, { do: "hark", at, for: 1.8 }, { do: "jump", high: 7 }, back, { ...hides, do: "cower" }];
+  return [{ do: "go", x: ahead }, { do: "hark", at, for: 1.8 }, { do: "flinch", high: 7 }, back, { ...hides, do: "cower" }];
 }

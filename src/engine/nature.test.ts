@@ -25,6 +25,8 @@ const plansOf = (kind: PetKind): (readonly Plan[])[] => [...NATURES[kind].habits
 
 /** What it did in so many seconds, and for how long. */
 function livedBy(pet: Pet, world: World, seconds: number): Map<ActionName, number> {
+  // Not in a story: there everybody bows.
+  pet.storyAt = Infinity;
   const did = new Map<ActionName, number>();
   run(pet, world, seconds, () => {
     const [action] = pet.plan;
@@ -34,7 +36,7 @@ function livedBy(pet: Pet, world: World, seconds: number): Map<ActionName, numbe
 }
 
 /** Actions that some animals have and others never do. */
-const OWN: Partial<Record<PetKind, ActionName>> = { siamese: "gossip", tuxedo: "bow", calico: "sulk", shiba: "refuse", corgi: "sploot", dachshund: "guard", rabbit: "binky", fox: "listen", "red-panda": "armsUp" };
+const OWN: Partial<Record<PetKind, ActionName>> = { siamese: "gossip", tuxedo: "bow", calico: "sulk", shiba: "refuse", corgi: "sploot", dachshund: "guard", rabbit: "binky", fox: "listen", "red-panda": "armsUp", lion: "roar", wolf: "howl", giraffe: "browse", cow: "chewCud", horse: "prance", elephant: "trumpet", panda: "nibble" };
 
 describe("what only it does", () => {
   test.each(KINDS)("%s: comes to an end, moves nothing too fast to follow, and never says two words over each other", (kind) => {
@@ -43,7 +45,7 @@ describe("what only it does", () => {
       pet.plan = [...plan, { do: "rest" as const, for: 99 }].map((one) => ({ ...one, t: 0 }));
       let [fastest, last, endsAt, words] = [0, pet.joints, Infinity, 0];
       run(pet, WORLD, 20, () => {
-        fastest = Math.max(fastest, ...pet.joints.map((joint, i) => size(minus(joint, last[i]!))));
+        fastest = Math.max(fastest, ...pet.joints.map((joint, i) => size(minus(joint, last[i]!)) / pet.size));
         last = pet.joints;
         words = Math.max(words, pet.puffs.filter(({ says, t }) => says.length > 1 && says !== "hit" && says !== "dust" && t < 1.5).length);
         if (pet.plan[0]?.do === "rest") endsAt = Math.min(endsAt, pet.step * STEP);

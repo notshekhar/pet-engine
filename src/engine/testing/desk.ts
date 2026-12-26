@@ -15,7 +15,7 @@ export const desk: World = { left: 0, right: 890, top: 560, depth: 0, surfaces: 
 export const petAt = (kind: PetKind, x: number, seed = 3, on: World = desk): Pet => newPet({ kind, x, z: on.depth / 2, floor: on.depth ? 0 : DOCK.y, seed, wool: { x: x + 30, z: on.depth / 2 } });
 
 /** Side by side on the Dock. */
-export const dockFor = (kinds: readonly PetKind[], seed = 3): Company => newCompany(kinds.map((kind, i) => petAt(kind, 300 + i * 65, seed + i * 7919)));
+export const dockFor = (kinds: readonly PetKind[], seed = 3, beside = 65): Company => newCompany(kinds.map((kind, i) => petAt(kind, 300 + i * beside, seed + i * 7919)));
 
 /** Moves everything on for so long, or until `each` says that it is enough. */
 export function run(company: Company, world: World, seconds: number, each: () => boolean | void = () => {}): boolean {

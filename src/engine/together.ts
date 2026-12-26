@@ -11,7 +11,7 @@ const wayTo = (pet: Pet, mate: Mate): 1 | -1 => (mate.x >= pet.x ? 1 : -1);
 const headOf = ({ head: [x, y, z] }: Mate): Look => ({ x, y, z });
 
 /** From the middle of one to the middle of the other, when their noses are `near` cm apart. */
-export const apart = (one: Pick<Pet, "kind">, other: Pick<Pet, "kind">, near: number): number => bodyOf(one).reach + bodyOf(other).reach + near;
+export const apart = (pet: Pet, { reach }: Pick<Mate, "reach">, near: number): number => bodyOf(pet).reach + reach + near;
 
 function turnTo(pet: Pet, mate: Mate, want: Want): void {
   pet.yawGoal = facing(wayTo(pet, mate));

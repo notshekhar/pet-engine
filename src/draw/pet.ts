@@ -1,4 +1,4 @@
-/** All of a pet, on a square canvas that goes where it goes. */
+/** All of a pet, on square canvases that go where it goes: what is under it, the pet, and what is said over everybody's head. */
 import type { Pet } from "../engine/pet";
 import { HEAD, MIDDLE } from "../engine/skeleton";
 import { between } from "../engine/vectors";
@@ -10,10 +10,18 @@ import { drawButterfly } from "./butterfly";
 import { type View, inWorld, look } from "./camera";
 import { drawFace } from "./face";
 import { withProp } from "./pastimes";
-import type { PetPainter } from "./painter";
+import { type Picture, pictureOf } from "./picture";
 
 /** Wide enough, in cm, for a pet stretched out in any direction and for what it says. */
-export const PET_SHEET = 100;
+const PET_SHEET = 100;
+/** And in points of the page. */
+export const sheetSize = ({ scale }: View): number => PET_SHEET * scale;
+
+/** The line round it is as wide round an elephant as it is round a rat, in cm of the room. */
+const OUTLINE = 1;
+
+/** Puts something painted on a square `wide` in the ink's own units. */
+export type Stamp = (ink: CanvasRenderingContext2D, left: number, top: number, wide: number) => void;
 
 /** Where on the page its canvas belongs, in pixels. */
 export function petCorner(pet: Pet, { left, floor, scale, camera }: View): { x: number; y: number } {
@@ -26,20 +34,29 @@ const middleOf = (pet: Pet, camera: View["camera"]): readonly [number, number] =
   return [x, y];
 };
 
-export function drawPet(ink: CanvasRenderingContext2D, pet: Pet, view: View, painter: PetPainter, showsSkeleton: boolean): void {
+/** A shadow falls on the floor, and never on somebody who stands there. */
+export const drawUnder = (ink: CanvasRenderingContext2D, pet: Pet, view: View): void => inWorld(ink, view, petCorner(pet, view), () => drawPetShadow(ink, pet, view.camera));
+
+/** Words are read, whoever stands in front of the one that says them. */
+export const drawWords = (ink: CanvasRenderingContext2D, pet: Pet, view: View): void => inWorld(ink, view, petCorner(pet, view), () => drawPuffs(ink, pet, view));
+
+/** The pet itself, for the painter: `pixels` is how wide its canvas is. */
+export function petPicture(pet: Pet, { camera }: View, pixels: number): Picture {
+  return pictureOf(pet, camera, { middle: middleOf(pet, camera), wide: PET_SHEET, pixels, outline: OUTLINE / pet.size });
+}
+
+/** `stamp`: puts the painted pet there. */
+export function drawPet(ink: CanvasRenderingContext2D, pet: Pet, view: View, stamp: Stamp, showsSkeleton: boolean): void {
   const { camera } = view;
-  const middle = middleOf(pet, camera);
-  painter.paint(pet, camera, { middle, wide: PET_SHEET, pixels: ink.canvas.width });
+  const [x, y] = middleOf(pet, camera);
   inWorld(ink, view, petCorner(pet, view), () => {
-    drawPetShadow(ink, pet, camera);
     withProp(ink, pet, camera, () => withBox(ink, pet, camera, () => {
-      ink.drawImage(painter.canvas, middle[0] - PET_SHEET / 2, middle[1] - PET_SHEET / 2, PET_SHEET, PET_SHEET);
+      stamp(ink, x - PET_SHEET / 2, y - PET_SHEET / 2, PET_SHEET);
       drawFace(ink, pet, camera);
       if (showsSkeleton) drawBones(ink, pet, camera);
     }));
     drawBubbles(ink, pet, camera);
     drawButterfly(ink, pet, camera);
-    drawPuffs(ink, pet, view);
     drawStars(ink, pet, camera);
   });
 }

@@ -10,6 +10,9 @@ import { minus, size } from "./vectors";
 
 const floor: World = { left: 0, right: 890, top: Infinity, depth: 1400, surfaces: [{ id: "floor", from: 0, to: 890, y: 0 }] };
 
+/** Three of them within so many cm are a heap. */
+const HEAP = 120;
+
 /** Runs until these pets are in a scene together. */
 const meet = (company: Company): boolean => run(company, desk, 60, () => company.meetings.length > 0);
 
@@ -63,18 +66,34 @@ describe("pets in company", () => {
     expect(played.size).toBeGreaterThan(2);
   });
 
-  test("five of them do something all together, and none comes apart", () => {
-    const company = dockFor(["black", "corgi", "fox", "rabbit", "persian"]);
+  test.each([
+    ["five", ["black", "corgi", "fox", "rabbit", "persian"]],
+    ["ten", ["black", "corgi", "fox", "rabbit", "persian", "giraffe", "elephant", "rat", "lion", "horse"]],
+  ] as const)("%s of them do something all together, and none comes apart", (_, kinds) => {
+    const company = dockFor(kinds, 3, Math.min(65, 325 / kinds.length));
     let most = 0;
     let farthest = 0;
     let last = company.pets.map(({ joints }) => joints);
-    run(company, desk, 150, () => {
+    run(company, desk, 100, () => {
       most = Math.max(most, ...company.meetings.map(({ cast }) => cast.length));
       company.pets.forEach(({ joints }, i) => { farthest = Math.max(farthest, size(minus(joints[HEAD]!, last[i]![HEAD]!))); });
       last = company.pets.map(({ joints }) => joints);
     });
     expect(most).toBeGreaterThan(2);
     expect(farthest).toBeLessThan(8);
+  });
+
+  test("do not all sit in one place, unless they do something together", () => {
+    const windows = [{ id: "window:1", from: 60, to: 420, y: 190 }, { id: "window:2", from: 480, to: 850, y: 300 }];
+    const company = dockFor(["black", "corgi", "ginger", "rabbit", "fox"], 11, 65);
+    let [looks, heaps] = [0, 0];
+    run(company, { ...desk, surfaces: [...desk.surfaces, ...windows] }, 240, () => {
+      if (company.t < 20) return;
+      looks++;
+      const isHeap = company.pets.some((pet) => company.pets.filter(({ x, floor }) => Math.abs(floor - pet.floor) < 1 && x >= pet.x && x < pet.x + HEAP).length >= 3);
+      if (isHeap) heaps++;
+    });
+    expect(heaps / looks).toBeLessThan(0.5);
   });
 
   test("follow your pointer in a line, not in a heap", () => {

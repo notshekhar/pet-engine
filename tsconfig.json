@@ -13,5 +13,5 @@
         "lib": ["ES2024", "DOM", "DOM.Iterable"],
         "types": ["node", "bun-types"]
     },
-    "include": ["src", "example"]
+    "include": ["src", "example", "scripts"]
 }

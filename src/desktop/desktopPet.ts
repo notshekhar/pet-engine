@@ -36,10 +36,9 @@ export interface DesktopPetDeps {
   readonly owner: PetOwner;
 }
 
-/** Milliseconds between two looks at the desktop, and at the pointer. */
-const DESK_EVERY = 250;
-const DESK_WHILE_MOVING = 33;
-const POINTER_EVERY = 16;
+/** Milliseconds between two looks at the desktop, and at the pointer. Most of the day neither moves, and every look costs battery. */
+const DESK = { every: 250, everyWhileMoving: 33 } as const;
+const POINTER = { every: 60, everyWhileMoving: 16 } as const;
 
 /** Wayland lets no window follow the pointer, or let clicks through. A see-through one over everything would only be in the way. */
 export const canHavePet = process.platform !== "linux" || process.env["XDG_SESSION_TYPE"] !== "wayland";
@@ -60,8 +59,8 @@ export class DesktopPet {
     this.#deps = deps;
     this.#settings = deps.settings.current;
     this.#window = new PetWindow(deps.page, deps.desktop);
-    this.#room = new Watch({ read: () => this.#look(), onChange: (room) => room && this.tell({ kind: "room", room }), every: DESK_EVERY, everyWhileMoving: DESK_WHILE_MOVING });
-    this.#pointer = new Watch({ read: () => this.#pointerOnPage(), onChange: (at) => this.tell({ kind: "pointer", ...at }), every: POINTER_EVERY });
+    this.#room = new Watch({ read: () => this.#look(), onChange: (room) => room && this.tell({ kind: "room", room }), ...DESK });
+    this.#pointer = new Watch({ read: () => this.#pointerOnPage(), onChange: (at) => this.tell({ kind: "pointer", ...at }), ...POINTER });
     this.#hearing = new Hearing({ ears: deps.ears, area: () => this.#area, windows: () => deps.desktop.windows() ?? [], tell: (sound) => this.tell({ kind: "sound", sound }) });
   }
 
@@ -181,11 +180,13 @@ export class DesktopPet {
       }
       owner.pageReady?.();
     });
+    ipcMain.handle(PET_CHANNELS.speaking, (_event, seconds: number) => this.#hearing.coverFor(seconds));
     ipcMain.handle(PET_CHANNELS.catchMouse, (_event, on: boolean) => this.#window.catchMouse(on));
     // The one that shows the settings.
     ipcMain.handle(PET_CHANNELS.settings, () => (canHavePet ? settings.current : null));
     ipcMain.handle(PET_CHANNELS.canHear, () => this.#deps.ears.canHear());
     ipcMain.handle(PET_CHANNELS.surprise, () => this.tell({ kind: "surprise" }));
+    ipcMain.handle(PET_CHANNELS.drawSurfaces, () => this.tell({ kind: "draw" }));
     ipcMain.handle(PET_CHANNELS.save, (_event, changes: Parameters<PetSettingsStore["save"]>[0]) => settings.save(changes));
   }
 }

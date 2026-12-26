@@ -18,6 +18,7 @@ export const PET_SETTINGS: Record<keyof PetSettings, PetSetting> = {
   followsCursor: { key: "pet.followsCursor", default: false },
   inCage: { key: "pet.inCage", default: false },
   hears: { key: "pet.hears", default: false },
+  speaks: { key: "pet.speaks", default: false },
   showsSurfaces: { key: "pet.showsSurfaces", default: false },
   showsSkeleton: { key: "pet.showsSkeleton", default: false },
 };
@@ -31,8 +32,8 @@ export interface Keep {
 
 export interface PetSettingsOptions {
   readonly isDevBuild: boolean;
-  /** Whether there is a pet before anybody has said so. */
-  readonly isOnAtFirst: boolean;
+  /** What is so in this app before anybody has said anything. */
+  readonly atFirst?: Partial<PetSettings>;
 }
 
 function fits({ default: usual, options }: PetSetting, value: unknown): boolean {
@@ -52,12 +53,11 @@ export class PetSettingsStore {
   }
 
   get current(): PetSettings {
-    const { isDevBuild, isOnAtFirst } = this.#options;
+    const { isDevBuild, atFirst } = this.#options;
     const read = (name: keyof PetSettings): unknown => {
       const setting = PET_SETTINGS[name];
       const saved = this.#keep.get(setting.key);
-      if (fits(setting, saved)) return saved;
-      return name === "on" ? isOnAtFirst : setting.default;
+      return fits(setting, saved) ? saved : (atFirst?.[name] ?? setting.default);
     };
     const settings = Object.fromEntries(NAMES.map((name) => [name, read(name)])) as unknown as PetSettings;
     return { ...settings, showsSkeleton: isDevBuild && settings.showsSkeleton };

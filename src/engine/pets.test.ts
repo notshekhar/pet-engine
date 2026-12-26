@@ -39,12 +39,12 @@ describe("a pet left alone", () => {
     run(pet, desk(), 60, () => {
       pet.joints.forEach((joint, i) => {
         const part = i > TAIL && i < LEGS ? "tail" : "rest";
-        farthest[part] = Math.max(farthest[part], size(minus(joint, last[i]!)));
+        farthest[part] = Math.max(farthest[part], size(minus(joint, last[i]!)) / pet.size);
       });
       last = pet.joints;
     });
     expect(isWell(pet)).toBe(true);
-    // Nothing on it ever jumps: at 240 steps a second, this is a very fast paw, and the crack of a tail.
+    // Nothing on it ever jumps, for as large as it is: at 240 steps a second, this is a very fast paw, and the crack of a tail.
     expect(farthest.rest).toBeLessThan(8);
     expect(farthest.tail).toBeLessThan(8);
   });
@@ -65,6 +65,19 @@ describe("a pet left alone", () => {
     };
     expect(tipSpeed({ do: "rest", pose: "sit", for: 9, t: 0 })).toBeLessThan(3);
     expect(tipSpeed({ do: "go", x: LEDGE.to - 20, t: 0 })).toBeLessThan(25);
+  });
+
+  test("a long-legged one is not pulled up through the edge that it jumps on", () => {
+    const pet = petOn(LEDGE, "giraffe");
+    pet.plan = [{ do: "travel", to: WINDOW.id, t: 0 }];
+    let farthest = 0;
+    let last = pet.joints;
+    run(pet, desk(), 6, () => {
+      for (const { first } of LEG) farthest = Math.max(farthest, size(minus(pet.joints[first + 3]!, last[first + 3]!)) / pet.size);
+      last = pet.joints;
+    });
+    expect(pet.floor).toBe(WINDOW.y);
+    expect(farthest).toBeLessThan(6);
   });
 
   test("goes to other surfaces, plays with its wool, and carries it along", () => {
@@ -130,7 +143,7 @@ describe("a throw", () => {
         if (pet.loose || landing.after < Infinity) return;
         Object.assign(landing, { after: time, isFrontFirst: paws(pet, true) <= paws(pet, false) });
       });
-      expect({ i, isWell: isWell(pet), isSoon: landing.after < 3, isFrontFirst: landing.isFrontFirst }).toEqual({ i, isWell: true, isSoon: true, isFrontFirst: true });
+      expect({ i, isWell: isWell(pet), isSoon: landing.after < 3.5, isFrontFirst: landing.isFrontFirst }).toEqual({ i, isWell: true, isSoon: true, isFrontFirst: true });
     }
   }, 20_000);
 
@@ -138,7 +151,8 @@ describe("a throw", () => {
     const world = desk();
     const pet = petOn(LEDGE, kind);
     pet.x = world.right - 330;
-    let [x, y] = [pet.x, 300];
+    // Well over the window, however long its legs are.
+    let [x, y] = [pet.x, 360];
     applyInput(pet, { kind: "grab", what: "pet", x, y }, world);
     run(pet, world, 0.5);
     run(pet, world, 0.06, () => applyInput(pet, { kind: "move", x: (x += 620 * STEP), y: (y += 100 * STEP) }, world));

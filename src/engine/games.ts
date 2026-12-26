@@ -18,7 +18,7 @@ const travel: Act = (pet, action, _want, world) => {
   if (!target || !way) return true;
   // In a hurry it does not think about how high it is.
   const down = action.pace === "run" ? null : wayDown(pet, world, target, way.from);
-  const plan: readonly Plan[] = down ?? [{ do: "go", x: way.from, pace: action.pace ?? (Math.abs(way.from - pet.x) > 60 ? "trot" : "walk") }, { do: "jump", to: target.id, x: way.x }];
+  const plan: readonly Plan[] = down ?? [{ do: "go", x: way.from, pace: action.pace ?? (Math.abs(way.from - pet.x) > 60 ? "trot" : "walk") }, { do: "jump", to: target.id, x: way.x, high: way.high }];
   pet.plan.splice(1, 0, ...plan.map((one) => ({ ...one, t: 0 })));
   return true;
 };

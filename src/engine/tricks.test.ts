@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { ANIMALS, type PetKind, bodyOf } from "./animals";
+import { standsUp } from "./bodies";
 import { BOX_LEAVES, isInBox } from "./box";
 import { newPet } from "./newPet";
 import type { ActionName, Pet } from "./pet";
@@ -38,9 +39,9 @@ describe("a trick", () => {
     }
   });
 
-  test.each(ANIMALS.map(({ id }) => id))("%s stands up straight on its hind legs, with its weight over its feet", (kind) => {
+  test.each(ANIMALS.filter(({ body }) => standsUp(body)).map(({ id }) => id))("%s stands up straight on its hind legs, with its weight over its feet", (kind) => {
     const pet = petOf(kind);
-    pet.plan = [{ do: "lookOut", t: 0 }];
+    pet.plan = [{ do: "nibble", t: 0 }];
     run(pet, 2, () => {});
     const [hip, chest] = [pet.joints[HIP]!, pet.joints[CHEST]!];
     expect(chest[1] - hip[1]).toBeGreaterThan(bodyOf(pet).spine * 0.85);

@@ -3,17 +3,31 @@
  * canvas as large as the screen would be redrawn in full for every step.
  */
 import type { Pet } from "../engine/pet";
-import { PET_SHEET, drawPet, petCorner } from "../draw/pet";
-import { type View, inWorld } from "../draw/camera";
+import { type Stamp, drawPet, drawUnder, drawWords, petCorner, petPicture, sheetSize } from "../draw/pet";
+import type { Picture } from "../draw/picture";
+import { inOwnUnits } from "../engine/ownUnits";
+import { type View, inWorld, viewFor } from "../draw/camera";
 import { PetPainter } from "../draw/painter";
-import { drawWool, woolBox } from "../draw/wool";
+import { drawToy, woolBox } from "../draw/wool";
 import { cageBox, drawCage } from "../draw/cage";
 import { drawSurprise, surpriseBox } from "../draw/surprise";
 import { type Cage, isCageMoving } from "../engine/cage";
 import type { Surprise } from "../engine/surprises";
 import { LayerSheets } from "./layerSheets";
 import type { PetLife } from "../life/life";
+import type { Thing } from "../life/order";
 import { Sheet, grown } from "./sheet";
+
+/** From the back to the front. The pets and their toys are in between, one over the other (life/order.ts). */
+const LAYERS = { cageBehind: 0, behind: 1, shadows: 2, first: 3, before: 1000, cageBefore: 1001, words: 1002 } as const;
+
+/** One place in the page for all of it: whatever else is on the page is in front of all of them, or behind. */
+function newTheatre(parent: HTMLElement): HTMLElement {
+  const theatre = document.createElement("div");
+  Object.assign(theatre.style, { position: "absolute", inset: "0", zIndex: "1", isolation: "isolate", pointerEvents: "none" });
+  parent.append(theatre);
+  return theatre;
+}
 
 /** Seconds after which wool that lies still need not be drawn again. */
 const STILL_AFTER = 0.3;
@@ -28,17 +42,37 @@ export class Stage {
   #places: Place[] = [];
 
   constructor(parent: HTMLElement) {
-    this.#parent = parent;
-    this.#surprise = new LayerSheets(parent);
-    this.#cage = new LayerSheets(parent, "cage-");
+    this.#parent = newTheatre(parent);
+    this.#surprise = new LayerSheets(this.#parent, { behind: LAYERS.behind, before: LAYERS.before });
+    this.#cage = new LayerSheets(this.#parent, { behind: LAYERS.cageBehind, before: LAYERS.cageBefore });
   }
 
-  draw({ pets, view, surprise, cage, sky }: PetLife, density: number, showsSkeleton: boolean): void {
+  /** `due`: only these have to be drawn anew (pace.ts). */
+  draw({ pets, fromBackToFront, view, surprise, cage, sky }: PetLife, density: number, showsSkeleton: boolean, due: ReadonlySet<Pet> = new Set(pets)): void {
     this.#drawSurprise(surprise, view, density);
     this.#drawCage(cage, sky, view, density);
-    while (this.#places.length < pets.length) this.#places.push(new Place(this.#parent, this.#painter, this.#places.length));
+    while (this.#places.length < pets.length) this.#places.push(new Place(this.#parent));
     for (const place of this.#places.splice(pets.length)) place.remove();
-    pets.forEach((pet, i) => this.#places[i]!.draw(pet, view, density, showsSkeleton));
+    const layerOf = (pet: Pet, what: Thing["what"]): number => LAYERS.first + fromBackToFront.findIndex((thing) => thing.pet === pet && thing.what === what);
+    const pictures = this.#paint([...due], view, density);
+    pets.forEach((pet, i) => {
+      const place = this.#places[i]!;
+      place.stand(layerOf(pet, "pet"), layerOf(pet, "wool"));
+      const picture = pictures.get(pet);
+      if (!picture) return;
+      const stamp: Stamp = (ink, left, top, wide) => this.#painter.stamp(ink, picture, left, top, wide);
+      inOwnUnits(pet, () => place.draw(pet, viewFor(view, pet.size), density, showsSkeleton, stamp));
+    });
+  }
+
+  /** All of them at once, before any of them is put on its own canvas. */
+  #paint(pets: readonly Pet[], view: View, density: number): ReadonlyMap<Pet, Picture> {
+    const pictures = new Map(pets.map((pet) => {
+      const own = viewFor(view, pet.size);
+      return [pet, inOwnUnits(pet, () => petPicture(pet, own, Math.ceil(sheetSize(own) * density)))];
+    }));
+    this.#painter.paint([...pictures.values()]);
+    return pictures;
   }
 
   #drawSurprise(surprise: Surprise | null, view: View, density: number): void {
@@ -62,43 +96,74 @@ export class Stage {
   }
 }
 
-/** Where one pet and its wool are drawn. */
+/** Where one pet and its wool are drawn. Both, and the view of them, are in the pet's own units. */
 class Place {
-  readonly #painter: PetPainter;
-  /** Which of them it is: that is the colour of its wool. */
-  readonly #number: number;
-  readonly #wool: Sheet;
+  /** Only while there is something to draw on it. */
+  #wool: Sheet | null = null;
+  #words: Sheet | null = null;
+  #woolLayer: number = LAYERS.first;
+  readonly #parent: HTMLElement;
+  readonly #shadow: Sheet;
   readonly #pet: Sheet;
   /** The wool that lies where it was last drawn. */
   #settled: Pet["wool"] | null = null;
 
-  constructor(parent: HTMLElement, painter: PetPainter, number: number) {
-    this.#number = number;
-    this.#painter = painter;
-    this.#wool = new Sheet("wool", parent);
-    this.#pet = new Sheet("pet", parent);
+  constructor(parent: HTMLElement) {
+    this.#parent = parent;
+    this.#shadow = new Sheet("shadow", parent, LAYERS.shadows);
+    this.#pet = new Sheet("pet", parent, LAYERS.first);
   }
 
   remove(): void {
-    this.#wool.remove();
-    this.#pet.remove();
+    for (const sheet of [this.#wool, this.#words, this.#shadow, this.#pet]) sheet?.remove();
   }
 
-  draw(pet: Pet, view: View, density: number, showsSkeleton: boolean): void {
+  /** In front of whom each of the two is now. */
+  stand(petLayer: number, woolLayer: number): void {
+    this.#pet.layer = petLayer;
+    this.#woolLayer = woolLayer;
+  }
+
+  draw(pet: Pet, view: View, density: number, showsSkeleton: boolean, stamp: Stamp): void {
     this.#drawWool(pet, view, density);
-    const corner = petCorner(pet, view);
-    const size = PET_SHEET * view.scale;
-    this.#pet.prepare(corner.x, corner.y, size, size, density);
-    drawPet(this.#pet.ink, pet, view, this.#painter, showsSkeleton);
+    this.#drawWords(pet, view, density);
+    this.#prepare(this.#shadow, pet, view, density);
+    drawUnder(this.#shadow.ink, pet, view);
+    this.#prepare(this.#pet, pet, view, density);
+    drawPet(this.#pet.ink, pet, view, stamp, showsSkeleton);
+  }
+
+  /** Right where the pet is. */
+  #prepare(sheet: Sheet, pet: Pet, view: View, density: number): void {
+    const { x, y } = petCorner(pet, view);
+    const size = sheetSize(view);
+    sheet.prepare(x, y, size, size, density);
+  }
+
+  #drawWords(pet: Pet, view: View, density: number): void {
+    if (!pet.puffs.length) {
+      this.#words?.remove();
+      this.#words = null;
+      return;
+    }
+    const sheet = (this.#words ??= new Sheet("words", this.#parent, LAYERS.words));
+    this.#prepare(sheet, pet, view, density);
+    drawWords(sheet.ink, pet, view);
   }
 
   #drawWool(pet: Pet, view: View, density: number): void {
-    this.#wool.putBehind(!pet.hasWool && pet.wool.z < pet.z - 2);
+    if (!pet.wool.is) {
+      this.#wool?.remove();
+      this.#wool = null;
+      return;
+    }
+    const sheet = (this.#wool ??= new Sheet("wool", this.#parent, this.#woolLayer));
+    sheet.layer = this.#woolLayer;
     if (this.#settled === pet.wool && pet.wool.still > STILL_AFTER) return;
     this.#settled = pet.wool.still > STILL_AFTER ? pet.wool : null;
     const { left, top, right, bottom } = woolBox(pet, view.camera);
     const corner = { x: view.left + (left - view.camera.x) * view.scale, y: view.floor + top * view.scale };
-    this.#wool.prepare(corner.x, corner.y, grown((right - left) * view.scale), grown((bottom - top) * view.scale), density);
-    inWorld(this.#wool.ink, view, corner, () => drawWool(this.#wool.ink, pet, view.camera, this.#number));
+    sheet.prepare(corner.x, corner.y, grown((right - left) * view.scale), grown((bottom - top) * view.scale), density);
+    inWorld(sheet.ink, view, corner, () => drawToy(sheet.ink, pet, view.camera));
   }
 }

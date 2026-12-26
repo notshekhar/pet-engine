@@ -3,7 +3,7 @@ import { type Act, speak, tread } from "./actions";
 import { bodyOf } from "./animals";
 import { YOU, facing, nearPaw, puff, wavingPaw, wayOf } from "./expressions";
 import { natureOf } from "./nature";
-import type { Pet, Plan } from "./pet";
+import type { Pet, Plan, Want } from "./pet";
 import { during } from "./vectors";
 
 /** Types along on a keyboard only it can see. */
@@ -24,8 +24,15 @@ const callsAgainIn = (t: number): number => (t < 12 ? 2.6 : 9);
 /** One that follows your pointer calls only for this long: it has somewhere to be. */
 const CALLS_WHILE_FOLLOWING = 5;
 
-/** Sits down facing you, waves a paw and says something, until you have answered. */
-const call: Act = (pet, action, want, world) => {
+/** What it does with every word, `since` seconds after it began. */
+type Gesture = (pet: Pet, want: Want, since: number) => void;
+
+const wavesPaw: Gesture = (pet, want, since) => {
+  if (since > 0 && since < 1.4) want.paws = [{ leg: nearPaw(pet), quick: 0.05, to: wavingPaw(pet, nearPaw(pet), since) }];
+};
+
+/** Faces you, and says something again and again, until you have answered. */
+export const callsWith = (gesture: Gesture): Act => (pet, action, want, world) => {
   if (action.t === 0) pet.yawGoal = facing(wayOf(pet), 1.05);
   pet.hasCalled = true;
   want.pose = "sit";
@@ -35,13 +42,15 @@ const call: Act = (pet, action, want, world) => {
   action.next ??= 0.4;
   speak(pet, action, want, bodyOf(pet).voice);
   const since = action.t - action.next;
-  if (since > 0 && since < 1.4) want.paws = [{ leg: nearPaw(pet), quick: 0.05, to: wavingPaw(pet, nearPaw(pet), action.t) }];
+  gesture(pet, want, since);
   if (since > callsAgainIn(action.t)) {
     action.next = action.t;
     action.isDone = false;
   }
   return pet.mood !== "calling" || (world.depth > 0 && action.t > CALLS_WHILE_FOLLOWING);
 };
+
+const call = callsWith(wavesPaw);
 
 const cheer: Act = (pet, action, want) => {
   want.pose = "sit";

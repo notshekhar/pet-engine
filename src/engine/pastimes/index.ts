@@ -6,10 +6,10 @@ import { endOf, isUpHigh } from "../places";
 import { STEP } from "../skeleton";
 import { type World, roomOf } from "../surfaces";
 import { drinkCoffee, paint, playGuitar, read, waterPlant } from "./indoors";
+import { PASTIMES, type PastimeName } from "./names";
 import { fish, gazeAtStars, ride, roast, sunbathe } from "./outdoors";
 
-export const PASTIMES = ["skateboard", "fishing", "campfire", "telescope", "sunbathe", "guitar", "book", "plant", "painting", "coffee"] as const;
-export type PastimeName = (typeof PASTIMES)[number];
+export { PASTIMES, type PastimeName } from "./names";
 
 /** The thing it does it with. */
 export interface Prop {

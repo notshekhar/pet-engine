@@ -10,18 +10,21 @@ import { letGo, moveHand, pickUp } from "./hand";
 import { aimHead } from "./head";
 import { callHome, decide } from "./ideas";
 import { moveJoints } from "./joints";
+import { isStiff } from "./limbs";
 import { flyFeet, pitchInAir } from "./leap";
 import { isLoose, moveLoose } from "./loose";
 import { type Mood, type News, type Pet, type Want, chase } from "./pet";
 import { moveProp } from "./pastimes";
+import { type Own, inOwnUnits } from "./ownUnits";
 import { movePoint, readPointer, rollUp } from "./pointer";
 import { STEP } from "./skeleton";
 import { moveMusic } from "./sounds/music";
 import { moveVoice } from "./sounds/talk";
+import { GOES, STRIDES } from "./strides";
 import { type World, homeIn, rideAlong } from "./surfaces";
 import { woolSize } from "./thread";
-import { clamp } from "./vectors";
-import { bobHead, findFloor, holdUp, moveBody, swayBody } from "./walking";
+import { clamp, during } from "./vectors";
+import { bobHead, findFloor, holdTogether, holdUp, moveBody, steadyBack, swayBody } from "./walking";
 import { moveWool } from "./wool";
 
 export type Input =
@@ -43,19 +46,23 @@ export type Input =
 const MOST_TAPS = 3;
 
 export function applyInput(pet: Pet, input: Input, world: World): void {
+  inOwnUnits(pet, (own) => take(pet, input, world, own));
+}
+
+function take(pet: Pet, input: Input, world: World, { cm, world: ownWorld }: Own): void {
   switch (input.kind) {
     case "grab":
-      return pickUp(pet, input.what, input.x, input.y);
+      return pickUp(pet, input.what, cm(input.x), cm(input.y));
     case "move":
-      if (pet.hold) pet.hold.to = { x: input.x, y: input.y };
+      if (pet.hold) pet.hold.to = { x: cm(input.x), y: cm(input.y) };
       return;
     case "drop":
-      return letGo(pet, world);
+      return letGo(pet, ownWorld(world));
     case "stroke":
       pet.purr = Math.min(1.4, pet.purr + input.far * 0.02);
       return;
     case "point":
-      return movePoint(pet, input);
+      return movePoint(pet, { x: cm(input.x), z: cm(input.z) });
     case "tap":
       if (pet.spell || pet.limp || pet.taps.length >= MOST_TAPS) return;
       pet.taps.push({ legs: input.legs, t: 0, isDown: false });
@@ -83,12 +90,22 @@ export function applyInput(pet: Pet, input: Input, world: World): void {
 
 /** The room changed: what is under the pet moved, or is gone. */
 export function changeWorld(pet: Pet, before: World, after: World): void {
-  rideAlong(pet, before.surfaces, after.surfaces, woolSize(pet.wool));
-  if (!homeIn(before.surfaces)) callHome(pet, after);
+  inOwnUnits(pet, (own) => {
+    const [was, is] = [own.world(before), own.world(after)];
+    rideAlong(pet, was.surfaces, is.surfaces, woolSize(pet.wool));
+    if (!homeIn(was.surfaces)) callHome(pet, is);
+  });
 }
 
 /** Moves a pet and its wool on by STEP seconds. The wool can be in another room than the pet: outside of its cage. */
 export function stepPet(pet: Pet, world: World, woolWorld = world): void {
+  inOwnUnits(pet, (own) => {
+    const room = own.world(world);
+    moveOn(pet, room, woolWorld === world ? room : own.world(woolWorld));
+  });
+}
+
+function moveOn(pet: Pet, world: World, woolWorld: World): void {
   if (world.depth) readPointer(pet);
   const want = decide(pet, world);
   const gait = gaitAt(Math.hypot(pet.vx, pet.vz), bodyOf(pet));
@@ -116,8 +133,10 @@ export function stepPet(pet: Pet, world: World, woolWorld = world): void {
 
 function takePose(pet: Pet, { pose, flop = 0 }: Want): void {
   chase(pet.flop, flop, 8);
-  const goals = bodyOf(pet).poses[pose];
-  for (const name of Object.keys(goals) as (keyof typeof goals)[]) chase(pet.pose[name], goals[name], pose === "crouch" ? 17 : 10);
+  const { poses, stride } = bodyOf(pet);
+  const goals = poses[pose];
+  const stoops = GOES.has(pose) ? STRIDES[stride].stoops * during(Math.abs(pet.vx), 6, 20) : 0;
+  for (const name of Object.keys(goals) as (keyof typeof goals)[]) chase(pet.pose[name], goals[name] - (name === "headUp" ? stoops : 0), pose === "crouch" ? 17 : 10);
 }
 
 function moveFreely(pet: Pet, want: Want, gait: Gait, world: World): void {
@@ -132,4 +151,6 @@ function moveFreely(pet: Pet, want: Want, gait: Gait, world: World): void {
   swayBody(pet, wanted);
   holdUp(pet, true, gait, wanted);
   holdUp(pet, false, gait, wanted);
+  if (isStiff(bodyOf(pet).limbs) && !pet.inAir) steadyBack(pet, gait);
+  holdTogether(pet);
 }

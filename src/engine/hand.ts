@@ -1,6 +1,6 @@
 /** Being picked up, swung about, let go and thrown. */
 import { facing, wayOf } from "./expressions";
-import { fall, goLoose, letFall } from "./loose";
+import { fall, hangLoose, letFall } from "./loose";
 import type { Hold, Pet } from "./pet";
 import { NECK, STEP } from "./skeleton";
 import type { World } from "./surfaces";
@@ -39,7 +39,7 @@ export function pickUp(pet: Pet, what: Hold["what"], x: number, y: number): void
   pet.hold = { what, x: at.x, y: at.y, vx: 0, vy: 0, t: 0, to: { x, y }, lag: { x, y } };
   if (what === "wool") return;
   Object.assign(pet, { plan: [], limp: 0, spell: null, yawGoal: facing(wayOf(pet), 0.95) });
-  goLoose(pet, "hang");
+  hangLoose(pet);
   pet.fluff.at = 1.35;
 }
 

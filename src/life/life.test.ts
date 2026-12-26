@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
+import { MOST_PETS } from "../desktop/choosing";
+import { ANIMALS } from "../engine/animals";
 import { lockOf } from "../engine/cage";
-import { HEAD } from "../engine/skeleton";
+import { HEAD, STEP } from "../engine/skeleton";
 import { type LifeOptions, PetLife } from "./life";
 import { type PetRoom, placeOf, spotAt } from "./room";
 import { marksIn } from "../page/surfaceMarks";
@@ -33,6 +35,12 @@ describe("the pet's life", () => {
   test("starts at home: on the Dock, or at the bottom of the screen when there is none", () => {
     expect(standsAt(new PetLife(room(DOCK), OPTIONS, 1))).toBeCloseTo(DOCK.top - 3);
     expect(standsAt(new PetLife(room(), OPTIONS, 1))).toBeCloseTo(SCREEN.top - 3);
+  });
+
+  test("as many as there may be begin side by side on the Dock, not in a heap", () => {
+    const kinds = ANIMALS.slice(0, MOST_PETS).map(({ id }) => id);
+    const places = new PetLife(room(DOCK), { ...OPTIONS, kinds }, 1).pets.map(({ x }) => x).sort((one, other) => one - other);
+    for (const [i, x] of places.slice(1).entries()) expect(x - places[i]!).toBeGreaterThan(20);
   });
 
   test("goes home when the Dock comes into view, and is there most of the time", () => {
@@ -207,6 +215,6 @@ describe("the pet's life", () => {
   test("goes on from where it was after a long sleep of the computer", () => {
     const life = new PetLife(room(DOCK), OPTIONS, 1);
     life.advance(3600);
-    expect(life.pet.step).toBeLessThan(30);
+    expect(life.pet.step * STEP).toBeLessThan(0.25);
   });
 });

@@ -5,7 +5,7 @@ import { natureOf } from "../nature";
 import { type World, roomOf } from "../surfaces";
 import { type Vec, clamp } from "../vectors";
 import type { LASTING, SoundName } from "./heard";
-import { type Family, familyOf, temperOf } from "./temper";
+import { type Family, familyOf, temperOf } from "../families";
 
 /** Null: it does not care. */
 type Answer = (pet: Pet, at: Vec, world: World) => readonly Plan[] | null;
@@ -32,9 +32,11 @@ const hides: Answer = (pet, at, world) => [{ do: "go", x: awayFrom(pet, at, worl
 /** It has jumped already. */
 const frightened: Answer = (pet, at, world) => {
   const temper = temperOf(pet);
+  // Everybody else is scared in a way of their own, and that is enough.
+  if (familyOf(pet) !== "cat") return [hark(at, 0.5), { do: "spook", at }, hark(at, 1.4)];
   if (temper === "shy") return hides(pet, at, world);
   if (temper === "plain") return [{ do: "cower", at, for: pickBetween(pet, 1.6, 2.6) }, hark(at, 1.6), { do: "shakeOff" }];
-  return familyOf(pet) === "dog" ? barks(pet, at, world) : [hark(at, 0.5), { do: "spook" }, { do: "groom", for: 2.4 }];
+  return [hark(at, 0.5), { do: "spook" }, { do: "groom", for: 2.4 }];
 };
 
 const answersCat = byFamily({
@@ -45,8 +47,8 @@ const answersCat = byFamily({
 const answersDog = byFamily({
   dog: barks,
   cat: (pet, at) => (temperOf(pet) === "bold" ? [hark(at, 2.4)] : [hark(at, 0.4), { do: "spook" }]),
-  rabbit: (_pet, at) => [hark(at, 0.8), { do: "thump" }],
-  redPanda: (_pet, at) => [hark(at, 0.8), { do: "armsUp" }],
+  nibbler: (pet, at) => [hark(at, 0.8), { do: pet.kind === "rabbit" ? "thump" : "lookOut" }],
+  bear: (_pet, at) => [hark(at, 0.8), { do: "armsUp" }],
 }, looksThere);
 
 const answersBird = byFamily({
@@ -72,7 +74,7 @@ export const ANSWERS: Record<Exclude<SoundName, keyof typeof LASTING | "drop" | 
   cat: answersCat,
   dog: answersDog,
   bird: answersBird,
-  howl: byFamily({ dog: howlsAlong, fox: howlsAlong, rabbit: (_pet, at) => [hark(at, 1), { do: "lookOut" }] }, looksThere),
+  howl: byFamily({ dog: howlsAlong, fox: howlsAlong, nibbler: (_pet, at) => [hark(at, 1), { do: "lookOut" }] }, looksThere),
   laughter: (pet, at) => [hark(at, 0.9), { do: pet.kind === "calico" ? "sulk" : familyOf(pet) === "fox" ? "cackle" : "cheer" }],
   // For whom else?
   applause: (pet, at) => [hark(at, 0.8), ...(pet.kind === "tuxedo" ? [{ do: "bow" } as const] : natureOf(pet).joy)],

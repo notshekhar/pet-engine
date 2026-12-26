@@ -32,6 +32,9 @@ export interface View {
   readonly camera: Camera;
 }
 
+/** The same view of something that is measured in units of `size` cm. */
+export const viewFor = (view: View, size: number): View => (size === 1 ? view : { ...view, scale: view.scale * size, camera: { ...view.camera, x: view.camera.x / size } });
+
 /** Until it is undone, the ink draws in cm. `x` and `y` are where its canvas sits on the page. */
 export function inWorld(ink: CanvasRenderingContext2D, view: View, { x, y }: { readonly x: number; readonly y: number }, draw: () => void): void {
   ink.save();

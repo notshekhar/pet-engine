@@ -3,14 +3,10 @@ html, body { height: 100%; overflow: hidden; background: transparent; }
 body {
   font: 12px/16px -apple-system, system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; -webkit-font-smoothing: antialiased;
+  /* What lies behind the pets still lies in front of a page's own background. */
+  isolation: isolate;
 }
 canvas { position: fixed; top: 0; left: 0; pointer-events: none; will-change: transform; }
-.pet { z-index: 1; }
-.behind { z-index: 0; }
-.before { z-index: 2; }
-.cage-behind { z-index: -1; }
-/* In front of their wool too. */
-.cage-before { z-index: 3; }
 
 .surface { --ink: #2f8cff; position: fixed; z-index: 5; height: 2px; background: var(--ink); pointer-events: none; }
 .surface[data-kind="home"] { --ink: #f0872d; }
@@ -19,3 +15,16 @@ canvas { position: fixed; top: 0; left: 0; pointer-events: none; will-change: tr
 /* Its two ends. */
 .surface::before { content: ""; position: absolute; inset: -5px 0; border: solid var(--ink); border-width: 0 2px; }
 .surface span { position: absolute; left: 8px; bottom: 6px; padding: 0 6px; font-size: 11px; font-weight: 600; white-space: nowrap; color: #fff; background: var(--ink); border-radius: 5px; }
+
+/* What you have drawn yourself. Behind the pets, with the light edge they have too. */
+.plank { position: fixed; z-index: -2; height: 9px; pointer-events: none; }
+.plank, .plank i { background: linear-gradient(#d9a066, #b87a42); border-radius: 3px; box-shadow: 0 0 0 2px #f6f1e7, 0 3px 7px rgb(0 0 0 / 0.25); }
+.plank i { position: absolute; bottom: 0; width: 9px; }
+.is-drawing, .is-drawing * { cursor: crosshair; }
+#drawing {
+  position: fixed; z-index: 6; top: 20px; left: 50%; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; white-space: nowrap; transform: translateX(-50%);
+  font-size: 13px; color: #ececee; background: #1d1d20; border-radius: 12px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 26px rgb(0 0 0 / 0.32);
+}
+#drawing button { height: 28px; padding: 0 12px; font: inherit; font-weight: 600; color: inherit; background: rgb(255 255 255 / 0.1); border: 0; border-radius: 7px; cursor: pointer; }
+#drawing button:first-of-type { margin-left: 8px; }
+#drawing button:last-of-type { color: #1d1d20; background: #ececee; }

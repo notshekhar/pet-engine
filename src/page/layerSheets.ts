@@ -13,17 +13,17 @@ export interface Layered {
 
 export class LayerSheets {
   readonly #parent: HTMLElement;
-  /** Goes before the names of its two canvases, for page.css. */
-  readonly #name: string;
+  /** In front of what each of its two parts is (sheet.ts). */
+  readonly #layers: Readonly<Record<Layer, number>>;
   #sheets: readonly { readonly layer: Layer; readonly sheet: Sheet }[] = [];
 
-  constructor(parent: HTMLElement, name = "") {
+  constructor(parent: HTMLElement, layers: Readonly<Record<Layer, number>>) {
     this.#parent = parent;
-    this.#name = name;
+    this.#layers = layers;
   }
 
   draw({ box: { left, top, right, bottom }, draw }: Layered, view: View, density: number): void {
-    if (!this.#sheets.length) this.#sheets = LAYERS.map((layer) => ({ layer, sheet: new Sheet(`${this.#name}${layer}`, this.#parent) }));
+    if (!this.#sheets.length) this.#sheets = LAYERS.map((layer) => ({ layer, sheet: new Sheet(layer, this.#parent, this.#layers[layer]) }));
     const { camera, scale } = view;
     const corner = { x: view.left + (left - camera.x) * scale, y: view.floor + top * scale };
     for (const { layer, sheet } of this.#sheets) {

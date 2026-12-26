@@ -1,5 +1,7 @@
 /** The little scenes pets play together. Who plays which, and when, is company.ts. */
-import type { PetKind } from "./animals";
+import { bodyOf } from "./animals";
+import { doesEver } from "./doings";
+import { familyOf, isCat } from "./families";
 import { natureOf } from "./nature";
 import type { Pet, Plan } from "./pet";
 import { apart } from "./together";
@@ -32,16 +34,15 @@ export interface PairScene extends Scene {
 
 /** One for all who are there. */
 export interface GroupScene extends Scene {
-  /** The room each of them takes, in cm. */
+  /** The room each of them takes when they are as large as cats, in cm. */
   readonly each: number;
 }
 
-type Family = "cat" | "dog" | "wild";
-const DOGS: readonly PetKind[] = ["shiba", "corgi", "dachshund"];
-const WILD: readonly PetKind[] = ["rabbit", "fox", "red-panda"];
-const familyOf = ({ kind }: Pet): Family => (DOGS.includes(kind) ? "dog" : WILD.includes(kind) ? "wild" : "cat");
-const areBoth = (family: Family, ...pets: readonly Pet[]): boolean => pets.every((pet) => familyOf(pet) === family);
-const isCatAndDog = (one: Pet, other: Pet): boolean => familyOf(one) === "cat" && familyOf(other) === "dog";
+const areFamily = (one: Pet, other: Pet): boolean => familyOf(one) === familyOf(other) || (isCat(one) && isCat(other));
+/** Whoever jumps for fun at all, over anybody whose head is not up in the trees. */
+const canLeapOver = (one: Pet, other: Pet): boolean => doesEver(one, "jump") && other.kind !== "giraffe";
+const isCatAndMouse = (one: Pet, other: Pet): boolean => isCat(one) && other.kind === "rat";
+const isCatAndDog = (one: Pet, other: Pet): boolean => isCat(one) && familyOf(other) === "dog";
 
 /** How much a pet likes something that all pets do. */
 const likes = (pet: Pet, idea: keyof ReturnType<typeof natureOf>["likes"]): number => natureOf(pet).likes[idea] ?? 1;
@@ -64,7 +65,7 @@ const run = (hunts: 0 | 1) => (cast: Cast, stage: Stage): Part => {
 const SHORTEST_RUN = 60;
 
 const leap = ([one, other]: Cast): Part => [
-  [{ do: "jump", x: other!.x + Math.sign(other!.x - one!.x) * apart(one!, other!, 4), high: 30 }],
+  [{ do: "jump", x: other!.x + Math.sign(other!.x - one!.x) * apart(one!, bodyOf(other!), 4), high: 30 }],
   [{ do: "duck" }],
 ];
 
@@ -83,16 +84,16 @@ const SPAT: PairScene = {
 export const SCENES: readonly PairScene[] = [
   { ...HELLO, weight: () => 1.2 },
   SPAT,
-  { name: "tag", weight: (one, other) => 2.6 * isLively(one, other), parts: [goTo(8, "trot"), () => [[{ do: "tag" }], wait], run(1), run(0)] },
-  { name: "leapfrog", weight: (one, other) => 1.5 * isLively(one, other), beyond: 50, parts: [goTo(10), leap] },
-  { name: "wash", weight: (one, other) => (areBoth("cat", one, other) ? 1.2 * likes(one, "groom") : 0.7), parts: [goTo(0), () => [[{ do: "lickFriend" }], [{ do: "holdOut" }]]] },
+  { name: "tag", weight: (one, other) => (isCatAndMouse(other, one) ? 8 : 2.6) * isLively(one, other), parts: [goTo(8, "trot"), () => [[{ do: "tag" }], wait], run(1), run(0)] },
+  { name: "leapfrog", weight: (one, other) => (canLeapOver(one, other) ? 1.5 * isLively(one, other) : 0), beyond: 50, parts: [goTo(10), leap] },
+  { name: "wash", weight: (one, other) => (areFamily(one, other) ? 1.2 * likes(one, "groom") : 0), parts: [goTo(0), () => [[{ do: "lickFriend" }], [{ do: "holdOut" }]]] },
   {
     name: "nap", weight: (one, other) => 0.7 * (likes(one, "loaf") + likes(other, "loaf")) * (one.tired + other.tired > 16 ? 1.5 : 0.4),
     parts: [goTo(0), () => [napping(9), napping(10)]],
   },
   { name: "dance", weight: (one, other) => 0.6 * (likes(one, "dance") + likes(other, "dance")), parts: [goTo(14), () => [[{ do: "dance" }], [{ do: "dance" }]]] },
   {
-    name: "scare", weight: (one) => (one.kind === "fox" ? 3 : 0.6 * likes(one, "stalk")),
+    name: "scare", weight: (one) => (one.kind === "fox" ? 3 : doesEver(one, "stalk") ? 0.6 * likes(one, "stalk") : 0),
     parts: [() => [[{ do: "meetUp", near: 6, pose: "crouch" }], null], () => [[{ do: "boo" }], [{ do: "startle" }]]],
   },
 ];
@@ -108,7 +109,9 @@ function slots(cast: Cast, { from, to }: Stage, each: number): number[] {
   return cast.map((pet) => first + order.indexOf(pet) * each);
 }
 
-const lineUp = (each: number) => (cast: Cast, stage: Stage): Part => slots(cast, stage, each).map((x) => [{ do: "go", x, pace: "trot" }]);
+/** Who stands in line stands as far apart as they are large. */
+export const averageSize = (cast: Cast): number => cast.reduce((sum, { size }) => sum + size, 0) / cast.length;
+const lineUp = (each: number) => (cast: Cast, stage: Stage): Part => slots(cast, stage, each * averageSize(cast)).map((x) => [{ do: "go", x, pace: "trot" }]);
 const all = (...plan: Plan[]) => (cast: Cast): Part => cast.map(() => plan);
 
 const PARADE_GAP = 40;
@@ -124,7 +127,7 @@ const RACE_GAP = 34;
 const race = (cast: Cast, { from, to }: Stage): Part => {
   const middle = cast.reduce((sum, { x }) => sum + x, 0) / cast.length;
   const way = middle < (from + to) / 2 ? 1 : -1;
-  return byPace(cast).map((place) => [{ do: "go", x: (way > 0 ? to : from) - way * place * RACE_GAP, pace: "run" }]);
+  return byPace(cast).map((place) => [{ do: "go", x: (way > 0 ? to : from) - way * place * RACE_GAP * averageSize(cast), pace: "run" }]);
 };
 /** Who comes in where: 0 wins. */
 function byPace(cast: Cast): number[] {

@@ -1,6 +1,7 @@
 /** From the page in points, as the app tells it, to the pets' room in cm, and back. */
 import { FLOOR_TILT, SIDE_TILT, type View, cameraAt } from "../draw/camera";
-import type { World } from "../engine/surfaces";
+import { cutByPens } from "../engine/pens";
+import type { Surface, World } from "../engine/surfaces";
 
 export const PET_SIZES = ["small", "medium", "large"] as const;
 export type PetSize = (typeof PET_SIZES)[number];
@@ -17,6 +18,8 @@ export interface PetSurface {
   readonly top: number;
   /** Where the pets live while it is there. */
   readonly isHome?: boolean;
+  /** It is the floor of a box with walls this high and an open top. Whoever is put in it stays in it. */
+  readonly walls?: number;
 }
 
 export interface PetRoom {
@@ -45,7 +48,8 @@ export function placeOf(room: PetRoom, { size, follows }: { readonly size: PetSi
   }
   const camera = cameraAt(0, 0, SIDE_TILT);
   const heightOf = (y: number): number => (room.height - y) / scale / camera.cos;
-  const surfaces = room.surfaces.map(({ top, from, to, ...kept }) => ({ ...kept, from: from / scale, to: to / scale, y: heightOf(top) }));
+  const inCm = ({ top, from, to, walls, ...kept }: PetSurface): Surface => ({ ...kept, from: from / scale, to: to / scale, y: heightOf(top), ...(walls && { walls: walls / scale / camera.cos }) });
+  const surfaces = cutByPens(room.surfaces.map(inCm));
   return { world: { left: 0, right, top: heightOf(0), depth: 0, surfaces }, view: { left: 0, floor: room.height - TOES, scale, camera } };
 }
 

@@ -25,8 +25,8 @@ function outside(company: Company, pet: Pet): number {
   return Math.max(...pet.joints.slice(0, 5).map(([x, y]) => Math.max(left - x, x - right, y - top)));
 }
 
-function locked(kinds: readonly PetKind[], seed = 3, world = desk): Company {
-  const company = dockFor(kinds, seed);
+function locked(kinds: readonly PetKind[], seed = 3, world = desk, beside?: number): Company {
+  const company = dockFor(kinds, seed, beside);
   run(company, world, 3);
   lockIn(company, world);
   expect(run(company, world, 45, () => isShut(company))).toBe(true);
@@ -42,6 +42,11 @@ describe("the cage", () => {
       for (const pet of company.pets) expect(outside(company, pet)).toBeLessThan(0);
     }
   }, 60_000);
+
+  test("has room for ten, large and small", () => {
+    const company = locked(["black", "corgi", "fox", "rabbit", "persian", "giraffe", "elephant", "rat", "lion", "horse"], 3, desk, 33);
+    for (const pet of company.pets) expect(outside(company, pet)).toBeLessThan(0);
+  });
 
   test("nobody gets out, whatever they do and however hard you throw them", () => {
     const company = locked(ALL);

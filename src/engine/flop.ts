@@ -1,6 +1,6 @@
 /** Lying on its back: the body rolls over along its spine, belly towards you, and all four legs are in the air. */
 import { bodyOf } from "./animals";
-import { LOOSE } from "./bodies";
+import { looseLeg, pairOf } from "./bodies";
 import { forwardOf, sideOf } from "./frame";
 import type { Pet } from "./pet";
 import { CHEST, HEAD, HIP, LEG, type LegPlace, STEP, TIP_B } from "./skeleton";
@@ -21,11 +21,11 @@ function rolledWays(pet: Pet, part: number): { belly: Vec; across: Vec } {
 }
 
 function legInAir(pet: Pet, { front, side }: LegPlace, index: number, spine: Vec, { belly, across }: ReturnType<typeof rolledWays>): Vec[] {
-  const { bones, girth } = bodyOf(pet);
+  const { bones, girth, limbs } = bodyOf(pet);
   const forward = forwardOf(pet);
   const top = add(add(add(spine, belly, 0.7), across, side * 2.2 * girth), forward, front ? 0.5 : -0.6);
-  const angles = LOOSE.fall[front ? "front" : "hind"];
-  return bones.reduce<Vec[]>((joints, length, k) => {
+  const angles = looseLeg("fall", front, limbs);
+  return bones[pairOf(front)].reduce<Vec[]>((joints, length, k) => {
     const angle = angles[k]! + Math.sin(pet.step * STEP * 4.2 + index * 1.7 - k) * PADDLES[k]!;
     const way = unit(add(add(scaled(forward, Math.sin(angle)), belly, Math.cos(angle)), across, side * 0.22));
     return [...joints, add(joints.at(-1)!, way, length)];
@@ -37,7 +37,7 @@ export function floppedJoints(pet: Pet, joints: readonly Vec[]): Vec[] {
   const part = clamp(pet.flop.at, 0, 1);
   const ways = rolledWays(pet, part);
   // The neck does not roll along: its head lies on the floor, and still looks at you.
-  const lies = add(joints[CHEST]!, forwardOf(pet), 7.5);
+  const lies = add(joints[CHEST]!, forwardOf(pet), 7.5 * bodyOf(pet).neck);
   lies[1] = pet.floor + bodyOf(pet).skull;
   const sinks = scaled(minus(lies, joints[HEAD]!), part);
   const legs = LEG.flatMap((leg, i) => legInAir(pet, leg, i, joints[leg.front ? CHEST : HIP]!, ways));

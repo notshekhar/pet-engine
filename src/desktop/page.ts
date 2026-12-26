@@ -2,12 +2,18 @@
 /** The page in the pet's window (window.ts): lets the pets live, draws them, and carries news between them and their app. */
 import "../page/page.css";
 
+import { bodyOf } from "../engine/animals";
 import type { Pet } from "../engine/pet";
+import { clamp } from "../engine/vectors";
 import { type LifeOptions, PetLife } from "../life/life";
 import type { PetRoom } from "../life/room";
+import { DrawingBoard } from "../page/drawingBoard";
 import { Stage } from "../page/stage";
 import { SurfaceMarks, marksIn } from "../page/surfaceMarks";
 import { type At, Touch } from "../page/touch";
+import { Pacing } from "../page/pace";
+import { PageSpeaker } from "../voice/speaker";
+import { Voices } from "../voice/voices";
 import { kindsOf } from "./choosing";
 import type { PetBridge, PetMessage, PetSettings } from "./protocol";
 
@@ -31,18 +37,8 @@ export interface PetPageOptions {
 
 const optionsOf = (settings: PetSettings): LifeOptions => ({ kinds: kindsOf(settings), size: settings.size, follows: settings.followsCursor, inCage: settings.inCage });
 
-/** Milliseconds between two frames: when it moves, when it only breathes, and when it sleeps. Screens can do 120 a second; a pet need not. */
-const FRAME = { moving: 16, resting: 33, asleep: 100 } as const;
-
-/** Eyes this far closed are asleep, not in the middle of a blink that is soon over. */
-const CLOSED = 0.05;
-
-function paceOf(pet: Pet): keyof typeof FRAME {
-  const isStill = !pet.hold && !pet.loose && !pet.inAir && !pet.spell && !pet.butterfly && pet.flop.at < 0.02 && pet.curl.at < 0.02 && pet.wool.still > 0.5 && Math.hypot(pet.vx, pet.vz) < 1;
-  if (!isStill || pet.puffs.some(({ says }) => says !== "z")) return "moving";
-  if (pet.plan[0]?.do === "follow" ? pet.point.still < 2 : pet.plan[0]?.do !== "rest") return "moving";
-  return pet.eyes.at < CLOSED && pet.wag.at < CLOSED ? "asleep" : "resting";
-}
+/** Milliseconds between two looks while there is nobody to draw. */
+const NOBODY = 100;
 
 class PetPage {
   readonly #app: PetBridge;
@@ -50,10 +46,14 @@ class PetPage {
   readonly #surfaces = new SurfaceMarks(document.body);
   readonly #extra: PageExtra | undefined;
   readonly #touch: Touch;
+  readonly #board: DrawingBoard;
   #settings: PetSettings | null = null;
   #life: PetLife | null = null;
-  #width = 0;
-  #drawnAt = 0;
+  /** As the app tells it. */
+  #room: PetRoom | null = null;
+  readonly #pacing = new Pacing();
+  readonly #voices = new Voices(new PageSpeaker(), Date.now() % 1e6);
+  #shownAt = 0;
   #frame: ReturnType<typeof setTimeout> | undefined;
   readonly #zoomFactor: () => number;
   #zoom = 1;
@@ -62,19 +62,23 @@ class PetPage {
     this.#app = app;
     this.#extra = extra;
     this.#zoomFactor = zoomFactor;
+    this.#board = new DrawingBoard({ parent: document.body, shelf: localStorage, changed: () => this.#enter(), toggled: () => this.#touch.look() });
     this.#touch = new Touch({
       life: () => this.#life,
       catchMouse: (on) => void app.catchMouse(on),
       isOnExtra: (at) => extra?.isAt(at) ?? false,
+      wantsAll: () => this.#board.isDrawing,
       onClick: (pet) => this.#click(pet),
       onUnlock: () => void app.save({ inCage: false }),
     });
-    window.addEventListener("pointerdown", ({ pointerId }) => {
+    window.addEventListener("pointerdown", ({ pointerId, clientX, clientY }) => {
       // A hard throw ends anywhere on the screen, and the page still has to hear of it.
       document.documentElement.setPointerCapture(pointerId);
       this.#touch.down();
+      // You can still pick them up, and put them into what you have drawn.
+      if (!this.#touch.isPressing) this.#board.down([clientX, clientY]);
     });
-    for (const end of ["pointerup", "pointercancel"] as const) window.addEventListener(end, () => this.#touch.up());
+    for (const end of ["pointerup", "pointercancel"] as const) window.addEventListener(end, () => this.#release());
     window.addEventListener("contextmenu", (event) => event.preventDefault());
     window.addEventListener("resize", () => this.#undoZoom());
     this.#undoZoom();
@@ -88,7 +92,7 @@ class PetPage {
 
   #run(): void {
     this.#stop();
-    this.#drawnAt = performance.now();
+    this.#shownAt = performance.now();
     this.#next(0);
   }
 
@@ -98,13 +102,26 @@ class PetPage {
   }
 
   /** The wait is a timer's, not the screen's: asking the screen for frames that are then left out costs nearly as much as drawing them. */
-  #next(wait: number): void {
+  #next(wait = this.#wait()): void {
     this.#frame = setTimeout(() => {
-      const now = performance.now();
-      this.#show(now);
-      const every = this.#life && !this.#life.isAstir ? Math.min(...this.#life.pets.map((pet) => FRAME[paceOf(pet)])) : this.#life ? FRAME.moving : FRAME.resting;
-      this.#next(Math.max(1, every - (performance.now() - now)));
+      this.#show(performance.now());
+      this.#next();
     }, wait);
+  }
+
+  #wait(): number {
+    if (!this.#life) return NOBODY;
+    // What you draw follows the pointer, also while all of them sleep.
+    if (this.#board.isDrawing) this.#pacing.hurry();
+    return this.#pacing.wait(this.#life, performance.now());
+  }
+
+  /** What the app tells is to be seen at once, also on those that sleep. */
+  #hurry(): void {
+    if (this.#frame === undefined) return;
+    clearTimeout(this.#frame);
+    this.#pacing.hurry();
+    this.#next();
   }
 
   #undoZoom(): void {
@@ -115,22 +132,32 @@ class PetPage {
   #hear(message: PetMessage): void {
     switch (message.kind) {
       case "settings":
+        if (message.settings.speaks && this.#settings?.speaks === false) this.#answer();
         this.#settings = message.settings;
         this.#life = this.#life?.become(optionsOf(message.settings)) ?? null;
+        this.#hurry();
         // The mouse may lie still, and a pet that begins to follow it comes running at once.
         return this.#touch.moveAgain();
       case "room":
-        return this.#enter(message.room);
+        this.#room = message.room;
+        return this.#enter();
       case "pointer":
-        return this.#touch.move([message.x, message.y]);
+        return this.#point([message.x, message.y]);
       case "tap":
-        return this.#touch.tap(message.button);
+        this.#touch.tap(message.button);
+        return this.#hurry();
       case "wheel":
-        return this.#touch.wheel(message.by);
+        this.#touch.wheel(message.by);
+        return this.#hurry();
       case "app":
-        return this.#extra?.hear(message.message, this.#life);
+        this.#extra?.hear(message.message, this.#life);
+        return this.#hurry();
+      case "draw":
+        this.#board.toggle();
+        return this.#hurry();
       case "surprise":
-        return this.#life?.surpriseThem(message.name);
+        this.#life?.surpriseThem(message.name);
+        return this.#hurry();
       case "sound":
         return this.#life?.hear(message.sound);
       case "rest":
@@ -138,10 +165,22 @@ class PetPage {
     }
   }
 
-  #enter(room: PetRoom): void {
-    if (!this.#settings) return;
-    this.#width = room.width;
+  /** What there is to stand on: what the app has found, and what you have drawn. */
+  #enter(): void {
+    if (!this.#settings || !this.#room) return;
+    const room = this.#board.with(this.#room);
     this.#life = this.#life?.enter(room) ?? new PetLife(room, optionsOf(this.#settings), Date.now() % 1e6);
+    this.#hurry();
+  }
+
+  #point(at: At): void {
+    this.#touch.move(at);
+    if (this.#room) this.#board.move(at, this.#room);
+  }
+
+  #release(): void {
+    this.#touch.up();
+    if (this.#room) this.#board.up(this.#room);
   }
 
   /** They are just glad that you are there. */
@@ -154,13 +193,28 @@ class PetPage {
     const life = this.#life;
     if (!life) return;
     life.tellHour(new Date().getHours());
-    life.advance((now - this.#drawnAt) / 1000);
-    this.#drawnAt = now;
-    this.#stage.draw(life, devicePixelRatio / this.#zoom, this.#settings?.showsSkeleton ?? false);
+    life.advance((now - this.#shownAt) / 1000);
+    this.#shownAt = now;
+    this.#letThemSpeak(life, now);
+    this.#stage.draw(life, devicePixelRatio / this.#zoom, this.#settings?.showsSkeleton ?? false, this.#pacing.due(life, now));
+    if (this.#room) this.#board.draw(this.#room, life.world.depth === 0);
     this.#surfaces.draw(this.#settings?.showsSurfaces ? marksIn(life) : null);
-    this.#extra?.update(life, this.#width, this.#touch.isOverPet);
+    this.#extra?.update(life, this.#room?.width ?? 0, this.#touch.isOverPet);
     // It may have walked under a pointer that stands still, or away from it.
     this.#touch.look();
+  }
+
+  /** You have just allowed it: then you want to know how that sounds. */
+  #answer(): void {
+    const pet = this.#life?.pet;
+    if (pet) pet.said = bodyOf(pet).voice;
+  }
+
+  #letThemSpeak(life: PetLife, now: number): void {
+    const wide = this.#room?.width ?? 1;
+    const sideOf = (pet: Pet): number => clamp((life.onPage([pet.x, pet.floor, pet.z])[0] / wide) * 2 - 1, -1, 1);
+    const seconds = this.#voices.hear(life.pets, now / 1000, this.#settings?.speaks ?? false, sideOf);
+    if (seconds) void this.#app.speaking(seconds);
   }
 }
 

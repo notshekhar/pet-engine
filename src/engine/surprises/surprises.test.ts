@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { type Company, surprise } from "../company";
 import type { Pet } from "../pet";
 import { applyInput } from "../step";
-import { desk, dockFor, headOf, isDoing, run, throwIt } from "../testing/desk";
+import type { World } from "../surfaces";
+import { DOCK, SCREEN, desk, dockFor, headOf, isDoing, run, throwIt } from "../testing/desk";
 import type { Balloon } from "./balloon";
 import { SURPRISES, type SurpriseName, pickSurprise } from ".";
 import type { Treat } from "./treat";
@@ -65,6 +66,15 @@ function highest(company: Company): number {
 
 test.each(["tornado", "ufo", "balloon"] as const)("a %s takes one of them up into the air", (name) => {
   expect(highest(begin(name, 3))).toBeGreaterThan(120);
+});
+
+test.each(["tornado", "ufo", "balloon"] as const)("a %s leaves those alone that are in a box you drew", (name) => {
+  const boxed: World = { ...desk, surfaces: [SCREEN, { id: "own:1", from: DOCK.from, to: DOCK.to, y: DOCK.y, walls: 200 }] };
+  const company = dockFor(FIVE.slice(0, 3));
+  run(company, boxed, 2);
+  surprise(company, boxed, name);
+  const gotOut = run(company, boxed, LONGEST, () => company.pets.some((pet) => headOf(pet)[1] > DOCK.y + 90));
+  expect(gotOut).toBe(false);
 });
 
 test.each(["ufo", "balloon"] as const)("you can save the one that the %s took", (name) => {

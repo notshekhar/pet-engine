@@ -1,8 +1,9 @@
 /** From the body to every joint: where the muscles want each one, and how it gets there. */
 import { bodyOf } from "./animals";
-import { type Body, earJoints } from "./bodies";
+import { HANGS_UNDER, earJoints, pairOf } from "./bodies";
 import { floppedJoints } from "./flop";
 import { bodyAt, forwardOf, sideOf } from "./frame";
+import { LIMBS, isStiff } from "./limbs";
 import type { Pet } from "./pet";
 import { GRAVITY, LEG, type LegPlace, LEGS, STEP, TAIL, TAIL_BONES, TIP_A, TIP_B } from "./skeleton";
 import { flexTail, tailFirmness, tailJoints } from "./tail";
@@ -12,7 +13,7 @@ import { UP, type Vec, add, between, clamp, cross, during, minus, scaled, size, 
  * Bends a two-bone leg so that it reaches from `top` to `end`. The knee is always a quarter turn from the leg's line,
  * round `axle`: aiming it at a fixed direction instead makes it flip over when the leg points that way.
  */
-function bend({ thigh, shin }: Pick<Body, "thigh" | "shin">, top: Vec, end: Vec, axle: Vec): { knee: Vec; heel: Vec } {
+function bend([thigh, shin]: readonly [number, number], top: Vec, end: Vec, axle: Vec): { knee: Vec; heel: Vec } {
   const line = minus(end, top);
   const length = clamp(size(line), Math.abs(thigh - shin) + 0.1, thigh + shin - 0.05);
   // A folded leg has its two ends almost in one place, and no direction of its own: then it points down.
@@ -26,22 +27,29 @@ function bend({ thigh, shin }: Pick<Body, "thigh" | "shin">, top: Vec, end: Vec,
 /** Shoulders and hips are not fixed: a pet's shoulder blade slides, and that is how far it can reach. */
 const SLIDES = { front: 2.8, hind: 1.4 };
 
+/** A shoulder with a stiff leg only slides when that is all there is of the leg. */
+const STIFF_UNTIL = 0.995;
+/** Off the floor by this much, in cm, a foot hangs from its leg. */
+const HANGS_FROM = 2.4;
+
 function legJoints(pet: Pet, index: number): Vec[] {
   const { front, side } = LEG[index]!;
   const forward = forwardOf(pet);
   const { at } = pet.legs[index]!;
   const body = bodyOf(pet);
-  const hung = add(add(add(bodyAt(pet, front), sideOf(pet), side * 2.2 * body.girth), UP, -0.7), forward, front ? 0.5 : -0.7);
+  const hung = add(add(add(bodyAt(pet, front), sideOf(pet), side * 2.2 * body.girth), UP, -HANGS_UNDER), forward, front ? 0.5 : -0.7);
   const paw = add(at, UP, body.paw);
-  // The foot is almost in line with the leg: only a leg that stands straight has its toes a little in front.
-  const isUnder = 1 - during(Math.hypot(at[0] - hung[0], at[2] - hung[2]), 1, 5);
-  const isDown = 1 - during(at[1] - pet.floor, 0, 2.4);
-  const ankleWay = unit(add(unit(minus(hung, paw)), forward, -0.6 * isUnder * isDown));
-  const ankle = add(paw, ankleWay, body.foot);
-  const missing = clamp(size(minus(ankle, hung)) - (body.thigh + body.shin) * 0.97, 0, front ? SLIDES.front : SLIDES.hind);
+  const [thigh, shin, foot] = body.bones[pairOf(front)] as [number, number, number];
+  const { bends, straight, leans, until, curls } = LIMBS[body.limbs][pairOf(front)];
+  // The foot is almost in line with the leg: only a leg that stands has its toes a little in front.
+  const isUnder = 1 - during(Math.hypot(at[0] - hung[0], at[2] - hung[2]), ...until);
+  const isUp = during(at[1] - pet.floor, 0, HANGS_FROM);
+  const ankleWay = unit(add(unit(minus(hung, paw)), forward, curls * isUp - leans * isUnder * (1 - isUp)));
+  const ankle = add(paw, ankleWay, foot);
+  const missing = clamp(size(minus(ankle, hung)) - (thigh + shin) * (isStiff(body.limbs) ? STIFF_UNTIL : straight), 0, front ? SLIDES.front : SLIDES.hind);
   const top = add(hung, unit(minus(ankle, hung)), missing);
-  const { knee, heel } = bend(body, top, ankle, front ? scaled(sideOf(pet), -1) : sideOf(pet));
-  return [top, knee, heel, add(heel, ankleWay, -body.foot)];
+  const { knee, heel } = bend([thigh, shin], top, ankle, scaled(sideOf(pet), bends));
+  return [top, knee, heel, add(heel, ankleWay, -foot)];
 }
 
 function headJoints(pet: Pet, head: Vec): Vec[] {

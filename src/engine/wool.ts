@@ -1,15 +1,23 @@
-/** The ball of wool: it rolls, is hit, held and thrown. Its thread: ./thread.ts. */
+/** The ball of wool, or a dog's ball: it rolls, is hit, held and thrown. The thread: ./thread.ts. */
 import { bodyOf } from "./animals";
 import { headFrame } from "./headFrame";
 import { type Hold, type Pet, type Wool, pickBetween } from "./pet";
 import { GRAVITY, HEAD, STEP } from "./skeleton";
 import { type World, lowestOf, surfaceUnder } from "./surfaces";
 import { LOOSE_LINKS, THREAD_LIES, THREAD_LINK, moveThread, unwind, woolSize } from "./thread";
+import type { Toy } from "./toys";
 import { turnAxes } from "./turning";
 import { type Vec, add, between, clamp } from "./vectors";
 
-export function newWool(x: number, floor: number, z: number): Wool {
-  // The loose end lies in curls, as wool does.
+export function newWool(is: Toy | null, x: number, floor: number, z: number): Wool {
+  const thread = is === "wool" ? looseEnd(x, floor, z) : [];
+  const wool: Wool = { is, scale: 1, ink: null, x, y: floor, z, vx: 0, vy: 0, vz: 0, spin: [0, 0], out: [1, -0.5, 0], turned: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], floor, thread, threadBefore: thread.map((point): Vec => [...point]), still: 0 };
+  wool.y += woolSize(wool);
+  return wool;
+}
+
+/** It lies in curls, as wool does. */
+function looseEnd(x: number, floor: number, z: number): Vec[] {
   const thread: Vec[] = [];
   let [px, pz] = [x + 5, z + 1];
   for (let i = 0; i < LOOSE_LINKS; i++) {
@@ -18,7 +26,7 @@ export function newWool(x: number, floor: number, z: number): Wool {
     pz += Math.sin(way) * THREAD_LINK * 0.96;
     thread.push([px, floor + THREAD_LIES, pz]);
   }
-  return { x, y: floor + 5.8, z, vx: 0, vy: 0, vz: 0, spin: [0, 0], out: [1, -0.5, 0], turned: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], floor, thread, threadBefore: thread.map((point): Vec => [...point]), still: 0 };
+  return thread;
 }
 
 /** Wool that has lain still this long, in seconds, needs no more working out until something touches it. */
@@ -26,6 +34,11 @@ const RESTS_AFTER = 0.5;
 
 export function moveWool(pet: Pet, world: World): void {
   const { wool, hold, carry } = pet;
+  if (!wool.is) {
+    // Nothing to wait for.
+    wool.still = Infinity;
+    return;
+  }
   if (pet.loose) pet.hasWool = false;
   const isHeld = hold?.what === "wool";
   const isTouched = isHeld || carry || pet.hasWool || wool.vx || wool.vy || Math.hypot(pet.vx, pet.vz) > 1;
@@ -39,6 +52,10 @@ export function moveWool(pet: Pet, world: World): void {
   else if (carry) pullWool(pet, floor);
   else rollFreely(wool, world, floor);
   turnWool(wool, floor);
+  if (wool.is === "ball") {
+    wool.still = Math.hypot(wool.vx, wool.vy, wool.vz) < 1 ? wool.still + STEP : 0;
+    return;
+  }
   unwind(wool, floor);
   moveThread(pet, floor, world.surfaces);
 }
@@ -73,6 +90,9 @@ function holdWool(wool: Wool, hold: Hold, floor: number): void {
   Object.assign(wool, { x: hold.x, y, vx: hold.vx, vy: hold.vy, vz: 0 });
 }
 
+/** Wool is soft: it slows down as it rolls, and stops. A ball goes on. */
+const STUFF: Record<Toy, { readonly bounces: number; readonly slows: number }> = { wool: { bounces: 0.45, slows: 0.8 }, ball: { bounces: 0.68, slows: 0.45 } };
+
 function rollFreely(wool: Wool, world: World, floor: number): void {
   const radius = woolSize(wool);
   wool.vy -= GRAVITY * STEP;
@@ -81,10 +101,10 @@ function rollFreely(wool: Wool, world: World, floor: number): void {
   wool.z += wool.vz * STEP;
   if (wool.y < floor + radius) {
     wool.y = floor + radius;
-    wool.vy = wool.vy < -40 ? -wool.vy * 0.45 : 0;
-    // Wool is soft: it slows down as it rolls, and stops.
+    const { bounces, slows } = STUFF[wool.is!];
+    wool.vy = wool.vy < -40 ? -wool.vy * bounces : 0;
     const speed = Math.hypot(wool.vx, wool.vz);
-    const kept = Math.max(0, speed - (14 + speed * 0.8) * STEP) / (speed || 1);
+    const kept = Math.max(0, speed - (14 + speed * slows) * STEP) / (speed || 1);
     wool.vx *= kept;
     wool.vz *= kept;
   }

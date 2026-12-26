@@ -7,19 +7,27 @@ import { bubbles } from "./bubbles";
 import { HUNTS } from "./butterfly";
 import { CAT_TRICKS } from "./cats";
 import { DOG_TRICKS } from "./dogs";
+import { doesEver } from "./doings";
 import { YOU, wayOf } from "./expressions";
+import { EATS } from "./eating";
 import { GAMES } from "./games";
 import { UP_HIGH } from "./heights";
+import { jump } from "./leap";
+import { mannerOf } from "./manners";
 import { MOODS, reactionOf } from "./moods";
 import { type IdeaName, natureOf } from "./nature";
 import { type Action, type ActionName, type Pet, type Plan, type Want, chance, pickBetween } from "./pet";
 import { SLEEP_AFTER, followPointer } from "./pointer";
 import { pastime, pastimeIdeas } from "./pastimes";
-import { endOf, isUpHigh, isWoolHere, otherSurfaces, somewhere, surfaceOfWool } from "./places";
+import { penIdeas } from "./pens";
+import { endOf, isUpHigh, isWoolHere, otherSurfaces, somewhere, shareOf, surfaceOfWool } from "./places";
 import { STEP } from "./skeleton";
 import { HEARD } from "./sounds/acts";
 import { goAlong } from "./sounds/along";
-import { MUSICAL, musicIdeas } from "./sounds/music";
+import { DANCES } from "./sounds/dance";
+import type { Music } from "./sounds/music";
+import { calmMusicIdeas, musicIdeas } from "./sounds/musicIdeas";
+import { ROUTINES } from "./sounds/routines";
 import { TALKED_TO, talkIdeas } from "./sounds/talk";
 import { SPORTS } from "./sports";
 import { nextStory } from "./stories";
@@ -31,8 +39,9 @@ import { UPRIGHT_TRICKS } from "./upright";
 import { appetiteOf, isNight, remember } from "./variety";
 import { clamp } from "./vectors";
 import { WILD_TRICKS } from "./wild";
+import { ZOO_TRICKS } from "./zooTricks";
 
-const ACTS: Record<ActionName, Act> = { ...CALM_ACTIONS, ...GAMES, ...UP_HIGH, ...MOODS, ...TRICKS, ...UPRIGHT_TRICKS, ...HUNTS, ...BOX_GAMES, ...SPORTS, ...CAT_TRICKS, ...DOG_TRICKS, ...WILD_TRICKS, ...TOGETHER, ...SURPRISED, ...LOCKED_IN, ...HEARD, ...MUSICAL, ...TALKED_TO, pastime, bubbles, follow: followPointer };
+const ACTS: Record<ActionName, Act> = { ...CALM_ACTIONS, ...GAMES, ...UP_HIGH, ...MOODS, ...TRICKS, ...UPRIGHT_TRICKS, ...HUNTS, ...BOX_GAMES, ...SPORTS, ...CAT_TRICKS, ...DOG_TRICKS, ...WILD_TRICKS, ...ZOO_TRICKS, ...TOGETHER, ...SURPRISED, ...LOCKED_IN, ...HEARD, ...DANCES, ...ROUTINES, ...TALKED_TO, ...EATS, flinch: jump, pastime, bubbles, follow: followPointer };
 
 /** `weight`: how likely it is, against the others. */
 type Idea = readonly [name: string, weight: number, plan: () => readonly Plan[]];
@@ -100,15 +109,18 @@ const restingIdeas = (pet: Pet): CommonIdea[] => [
 
 const bringWool = (to: Surface): Plan[] => [{ do: "take" }, { do: "travel", to: to.id }, { do: "putDown" }];
 
+/** Nobody likes a crowd: how much more, or less, it wants to go there when there is more room for it, or less. */
+const howMuchBetter = (pet: Pet, here: Surface | undefined, there: Surface): number => (here && pet.others.length ? clamp((shareOf(pet, there) / shareOf(pet, here)) ** 2, 0.05, 4) : 1);
+
 /** Out on a visit it soon goes home again, with its wool if that is near. At home it goes out now and then. */
 function visitingIdeas(pet: Pet, world: World): CommonIdea[] {
   const others = otherSurfaces(pet, world);
   const home = homeIn(world.surfaces);
-  const isAtHome = home !== undefined && home === surfaceAt(world.surfaces, pet.x, pet.floor);
+  const here = surfaceAt(world.surfaces, pet.x, pet.floor);
   const canGoHome = home !== undefined && others.includes(home);
   const to = canGoHome ? home : others[Math.floor(chance(pet) * others.length)];
   if (!to) return [];
-  const likely = canGoHome ? 15 : isAtHome ? 1.6 : 3;
+  const likely = (canGoHome ? 15 : home && home === here ? 1.6 : 3) * howMuchBetter(pet, here, to);
   return [
     // By another name, or having gone out would keep it from going home.
     [canGoHome ? "goHome" : "travel", likely, () => [{ do: "travel", to: to.id }]],
@@ -124,18 +136,30 @@ function playfulIdeas(pet: Pet, world: World): CommonIdea[] {
     ...visitingIdeas(pet, world),
     ["stalk", isWoolHere(pet, world) ? 1.4 : 0, () => [{ do: "stalk" }, { do: "play" }]],
     ["play", isWoolHere(pet, world) ? 3.4 : 0, () => [{ do: "play" }]],
+    ["bringBall", isWoolHere(pet, world) ? 3.4 : 0, () => [{ do: "play" }, { do: "take" }, { do: "go", x: pet.x, pace: "trot" }, { do: "putDown" }, { do: "playBow" }]],
     ["juggle", isWoolHere(pet, world) ? 1.4 : 0, () => [{ do: "take" }, { do: "juggle", for: pickBetween(pet, 3, 5) }]],
     ["visitWool", isNear ? 4 : 0, () => [{ do: "travel", to: under!.id }, { do: "play" }]],
   ];
 }
 
-/** What it likes counts for more, and then there is what only it does. */
-function asItself(pet: Pet, ideas: readonly CommonIdea[], isRoaming: boolean): Idea[] {
-  const { likes, habits } = natureOf(pet);
+/** A habit knows where the pet is, and not where the floor ends: a fox would pounce on a mouse behind the bars. */
+function withinRoom(pet: Pet, world: World, plan: readonly Plan[]): readonly Plan[] {
+  const room = roomOf(pet, world);
+  return plan.map((one) => (one.x === undefined ? one : { ...one, x: clamp(one.x, ...room) }));
+}
+
+/** What it likes counts for more, and what an animal like this never does for nothing. */
+function asItLikes(pet: Pet, ideas: readonly CommonIdea[]): Idea[] {
+  const { likes } = natureOf(pet);
+  return ideas.filter(([name]) => doesEver(pet, name)).map(([name, weight, plan]) => [name, weight * (likes[name] ?? 1), plan]);
+}
+
+/** And then there is what only it does. */
+function asItself(pet: Pet, ideas: readonly CommonIdea[], isRoaming: boolean, world: World): Idea[] {
   const at = { x: pet.x, way: wayOf(pet) };
   return [
-    ...ideas.map(([name, weight, plan]): Idea => [name, weight * (likes[name] ?? 1), plan]),
-    ...habits.filter(({ roams }) => isRoaming || !roams).map(({ name, weight, plan }): Idea => [name, weight * HABITS, () => plan(at)]),
+    ...asItLikes(pet, ideas),
+    ...natureOf(pet).habits.filter(({ roams }) => isRoaming || !roams).map(({ name, weight, plan }): Idea => [name, weight * HABITS, () => withinRoom(pet, world, plan(at))]),
   ];
 }
 
@@ -146,9 +170,8 @@ const HABITS = 1.3;
 const FORGETS_AFTER = 5;
 
 function choose(pet: Pet, ideas: readonly Idea[]): readonly Plan[] {
-  const { never } = bodyOf(pet);
   const appetite = appetiteOf(pet);
-  const possible = ideas.filter(([idea, weight]) => weight > 0 && !pet.recent.includes(idea) && !never.includes(idea));
+  const possible = ideas.filter(([idea, weight]) => weight > 0 && !pet.recent.includes(idea));
   const [name, , plan] = pickIdea(pet, possible.map(([idea, weight, plans]): Idea => [idea, weight * appetite(idea), plans]));
   if (name !== "work") pet.recent = [name, ...pet.recent].slice(0, FORGETS_AFTER);
   remember(pet, name);
@@ -156,10 +179,19 @@ function choose(pet: Pet, ideas: readonly Idea[]): readonly Plan[] {
   return plan();
 }
 
-const nextIdea = (pet: Pet, world: World): readonly Plan[] => nextStory(pet, world) ?? choose(pet, asItself(pet, [
-  ...wanderingIdeas(pet, world), ...tricks(pet), ...restingIdeas(pet), ...playfulIdeas(pet, world), ...pastimeIdeas(pet, world), ...cageIdeas(pet, world), ...musicIdeas(pet), ...talkIdeas(pet),
+/** While there is music, going elsewhere is so much less important. */
+const GOES_TO_MUSIC = 0.15;
+
+/** To music they do what goes with music. To a quiet song they may also just sit there, or fall asleep. */
+function ideasToMusic(pet: Pet, { isLively, energy }: Music, world: World): Idea[] {
+  const moves = visitingIdeas(pet, world).filter(([name]) => name !== "fetch").map(([name, weight, plan]): CommonIdea => [name, weight * GOES_TO_MUSIC, plan]);
+  return asItLikes(pet, [...(isLively ? musicIdeas(pet, energy) : [...calmMusicIdeas(pet), ...restingIdeas(pet)]), ...moves]);
+}
+
+const nextIdea = (pet: Pet, world: World): readonly Plan[] => (pet.music ? choose(pet, ideasToMusic(pet, pet.music, world)) : nextStory(pet, world) ?? choose(pet, asItself(pet, [
+  ...wanderingIdeas(pet, world), ...tricks(pet), ...restingIdeas(pet), ...playfulIdeas(pet, world), ...pastimeIdeas(pet, world), ...cageIdeas(pet, world), ...penIdeas(pet, world), ...talkIdeas(pet),
   ["work", pet.mood === "busy" ? 7 : 0, () => [{ do: "work", for: pickBetween(pet, 5, 9) }]],
-], true));
+], true, world)));
 
 /** Nothing holds it, and it is in its senses. */
 export const isItself = (pet: Pet): boolean => !pet.hold && !pet.loose && !pet.carry && !pet.spell && !pet.limp;
@@ -171,12 +203,12 @@ export const setPlan = (pet: Pet, plan: readonly Plan[]): void => { pet.plan = p
 const BORED_AFTER = 4;
 
 /** A pet that follows you amuses itself on the spot while your pointer rests, and drops everything when it moves. */
-function followOrPlay(pet: Pet): void {
+function followOrPlay(pet: Pet, world: World): void {
   const { still } = pet.point;
   const [{ do: doing } = { do: "follow" }] = pet.plan;
   const isPlaying = pet.plan.length > 1 && doing !== "purr";
   if (isPlaying && (still === 0 || pet.taps.length || pet.carry)) setPlan(pet, [{ do: "follow" }]);
-  else if (doing === "follow" && still > BORED_AFTER && still < SLEEP_AFTER) setPlan(pet, [...choose(pet, asItself(pet, [...tricks(pet), ...restingIdeas(pet)], false)), { do: "follow" }]);
+  else if (doing === "follow" && still > BORED_AFTER && still < SLEEP_AFTER) setPlan(pet, [...choose(pet, asItself(pet, [...tricks(pet), ...restingIdeas(pet)], false, world)), { do: "follow" }]);
 }
 
 /** Changes the plan when something matters more than what it is doing. */
@@ -185,7 +217,7 @@ function reconsider(pet: Pet, world: World): void {
     const reaction = reactionOf(pet);
     if (reaction) setPlan(pet, reaction);
     if (pet.purr > 0.5 && pet.plan[0]?.do !== "purr") pet.plan.unshift({ do: "purr", t: 0 });
-    if (world.depth) followOrPlay(pet);
+    if (world.depth) followOrPlay(pet, world);
   }
   if (!pet.plan.length && pet.mate) setPlan(pet, [{ do: "waitFor" }]);
   if (!pet.plan.length && !pet.hold) setPlan(pet, world.depth ? [{ do: "follow" }] : nextIdea(pet, world));
@@ -201,13 +233,23 @@ export function callHome(pet: Pet, world: World): void {
   pet.plan.unshift(...lands);
 }
 
+/** What it may still have its toy in its mouth for. */
+const NEEDS_TOY: ReadonlySet<ActionName> = new Set(["take", "putDown", "juggle"]);
+
+/** Something else came up, music or a bang, before it could put its toy down. It opens its mouth: or it would carry it about all day. */
+function dropForgotten(pet: Pet): void {
+  if (pet.hasWool && !pet.plan.some(({ do: doing }) => NEEDS_TOY.has(doing))) pet.hasWool = false;
+}
+
 /** What the pet wants in this step. */
 export function decide(pet: Pet, world: World): Want {
   const want: Want = { speed: 0, pose: "stand", look: null, eyes: 1, mouth: 0, nod: 0 };
   reconsider(pet, world);
+  dropForgotten(pet);
   const action: Action | undefined = pet.plan[0];
   if (!action) return { ...want, look: YOU, eyes: 1.15 };
-  const isDone = ACTS[action.do](pet, action, want, world);
+  const act = mannerOf(pet, action.do) ?? ACTS[action.do];
+  const isDone = act(pet, action, want, world);
   goAlong(pet, action, want);
   action.t += STEP;
   if (isDone) pet.plan = pet.plan.filter((one) => one !== action);

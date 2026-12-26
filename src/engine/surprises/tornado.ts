@@ -2,6 +2,7 @@
 import { setPlan } from "../ideas";
 import { speedOf } from "../loose";
 import { type Pet, type Seeded, chance, pickBetween } from "../pet";
+import { isPenned } from "../pens";
 import { CHEST, STEP } from "../skeleton";
 import { type World, lowestOf, roomOf } from "../surfaces";
 import type { Vec } from "../vectors";
@@ -79,10 +80,10 @@ export function stepTornado(tornado: Tornado, pets: readonly Pet[], world: World
   for (const pet of pets) {
     pet.goal = { x: pet.x, look: [tornado.x, tornado.floor + 60, 0] };
     if (canCome(pet) && !tornado.warned.includes(pet) && Math.abs(tornado.x - pet.x) < SEEN_FROM) runAway(tornado, pet, world);
-    if (!pet.hold && isTaken(tornado, pet, pet.joints[CHEST]!, world, by)) blow(pet, windFor(pet));
+    if (!pet.hold && !isPenned(pet, world) && isTaken(tornado, pet, pet.joints[CHEST]!, world, by)) blow(pet, windFor(pet));
     else if (pet.loose && !pet.hold && tornado.caught.some(({ what }) => what === pet)) thrownOut(pet);
     const { wool } = pet;
-    if (!pet.hold && !pet.hasWool && isTaken(tornado, wool, [wool.x, wool.y, wool.z], world, by)) blowWool(wool, windFor(wool));
+    if (wool.is && !pet.hold && !pet.hasWool && isTaken(tornado, wool, [wool.x, wool.y, wool.z], world, by)) blowWool(pet, windFor(wool));
   }
   return tornado.way > 0 ? tornado.x > world.right + OUTSIDE : tornado.x < world.left - OUTSIDE;
 }

@@ -1,5 +1,5 @@
 import { type Coat, animalOf, bodyOf } from "../engine/animals";
-import { headFrame } from "../engine/headFrame";
+import { headFrame, noseEnd } from "../engine/headFrame";
 import type { Pet } from "../engine/pet";
 import { HEAD } from "../engine/skeleton";
 import { add, dot, unit } from "../engine/vectors";
@@ -29,6 +29,7 @@ export function drawFace(ink: CanvasRenderingContext2D, pet: Pet, camera: Camera
   const { coat } = animalOf(pet.kind);
   ink.lineCap = ink.lineJoin = "round";
   for (const way of [-1, 1]) onFace(pet, camera, { right: eye.apart * way, down: eye.down, out: 1.1 }, (place) => drawEye(ink, pet, coat, place));
+  if (coat.nostrils) return drawNostrils(ink, pet, coat.nostrils, camera);
   if (snout.to[0] + snout.narrow > skull + 0.8) return drawMuzzle(ink, pet, coat, camera);
   onFace(pet, camera, { right: 0, down: 0.42 }, (place) => drawNose(ink, coat, place));
   onFace(pet, camera, { right: 0, down: 0.66 }, (place) => drawMouth(ink, pet, place));
@@ -67,4 +68,24 @@ function drawMuzzle(ink: CanvasRenderingContext2D, pet: Pet, coat: Coat, camera:
   disc(ink, x, y, 1.15, 0.9);
   ink.fillStyle = "rgb(255 255 255 / 0.55)";
   disc(ink, x - 0.3, y - 0.35, 0.3, 0.2);
+}
+
+/** Two of them on the end of a large soft snout, and under it the tongue. */
+function drawNostrils(ink: CanvasRenderingContext2D, pet: Pet, color: string, camera: Camera): void {
+  const { up, side, ahead } = headFrame(pet);
+  if (facingUs(camera, ahead) < -0.1) return;
+  const { at, thick: wide } = noseEnd(pet);
+  const end = add(at, ahead, wide * 0.8);
+  const open = pet.mouth.at;
+  // A trunk is no mouth.
+  if (open > 0.05 && !bodyOf(pet).snout.trunk) {
+    const [x, y] = look(camera, add(add(end, up, -wide * 0.85), ahead, -0.6));
+    ink.fillStyle = "#ef7d8e";
+    disc(ink, x, y + open * 0.8, 1, 0.4 + open * 1.5);
+  }
+  ink.fillStyle = color;
+  for (const way of [-1, 1]) {
+    const [x, y] = look(camera, add(add(end, side, way * wide * 0.42), up, wide * 0.22));
+    disc(ink, x, y, 0.36, 0.5);
+  }
 }

@@ -9,6 +9,7 @@ import type { PastimeName, Prop } from "./pastimes";
 import type { Music } from "./sounds/music";
 import type { Voice } from "./sounds/talk";
 import { STEP } from "./skeleton";
+import type { Toy } from "./toys";
 import type { Axes } from "./turning";
 import type { Whim } from "./variety";
 import { type Vec, mix } from "./vectors";
@@ -31,6 +32,12 @@ export interface Look {
   readonly y: number;
   readonly z: number;
   readonly isBeside?: boolean;
+}
+
+/** Another pet, for somebody who looks for a place of its own. */
+export interface Neighbour {
+  readonly x: number;
+  readonly floor: number;
 }
 
 export interface Leg {
@@ -78,8 +85,11 @@ export type ActionName =
   | "binky" | "thump" | "washFace" | "listen" | "cackle" | "armsUp"
   | "bubbles" | "box" | "hide" | "juggle" | "tumble" | "pushUps" | "hello" | "sniff"
   | "goForIt" | "tug" | "munch" | "beg" | "swat" | "stare" | "drip" | "shakeOff" | "pastime" | "rattle"
+  | "graze" | "roar" | "prance" | "trumpet" | "nibble"
   | "hark" | "cower" | "coverEyes" | "howl" | "watch" | "reply"
-  | "waitFor" | "meetUp" | "nuzzle" | "lickFriend" | "holdOut" | "chaseFriend" | "tagAlong" | "tag" | "duck" | "boo" | "startle";
+  | "strut" | "whirl" | "pogo" | "sing" | "stomp" | "drum" | "statue" | "moonwalk" | "listenIn" | "nodAlong"
+  | "waitFor" | "meetUp" | "nuzzle" | "lickFriend" | "holdOut" | "chaseFriend" | "tagAlong" | "tag" | "duck" | "boo" | "startle"
+  | "flinch" | "browse" | "chewCud";
 
 /** One thing on its plan, with what it has to remember while it does it. */
 export interface Action {
@@ -105,6 +115,10 @@ export interface Action {
   readonly jumpsOn?: number;
   /** It dances to real music, and not to a tune in its head. */
   toMusic?: boolean;
+  /** The beat it began with this on. */
+  began?: number;
+  /** How it was turned before it began to turn round. */
+  yaw?: number;
   hasLeft?: boolean;
   isDone?: boolean;
   /** When it does its little thing next: a heart, a word, a z. */
@@ -148,7 +162,14 @@ export interface Loose {
   blownAt: number;
 }
 
+/** What it plays with: a ball of wool, or whatever else its family likes (toys.ts). */
 export interface Wool {
+  /** Null: it has none, and nothing here means anything. */
+  readonly is: Toy | null;
+  /** How large it is: 1 is what its owner has of its own. */
+  scale: number;
+  /** Which colour it has. Null: nobody has said. */
+  ink: number | null;
   x: number;
   y: number;
   z: number;
@@ -181,6 +202,8 @@ export interface Mate {
   readonly kind: PetKind;
   readonly x: number;
   readonly vx: number;
+  /** From its middle to its nose. */
+  readonly reach: number;
   readonly head: Vec;
 }
 
@@ -198,6 +221,10 @@ export type News = "good" | "bad";
 export interface Pet {
   step: number;
   readonly kind: PetKind;
+  /** How large it is: 1 is as large as a cat. */
+  readonly size: number;
+  /** What its numbers are measured in right now: 1 in its own units, `size` in the room's (ownUnits.ts). */
+  unit: number;
   /** The next random number comes from this, so a pet with the same seed does the same things. */
   seed: number;
   /** How near to you it walks. */
@@ -233,6 +260,8 @@ export interface Pet {
   purr: number;
   isHappy: boolean;
   inAir: boolean;
+  /** For how long it has been coming down with the floor in reach of its legs, in seconds, since it left the floor. */
+  settling: number;
   joints: Vec[];
   before: Vec[];
   loose: Loose | null;
@@ -251,7 +280,7 @@ export interface Pet {
   /** You pull the wool along the floor. */
   carry: { dx: number; dz: number; isCaught: boolean } | null;
   readonly point: { x: number; z: number; wasX: number; still: number; way: number; far: number; hasMoved: boolean; turns: { step: number; far: number }[] };
-  readonly wool: Wool;
+  wool: Wool;
   /** The wool is in its mouth. */
   hasWool: boolean;
   plan: Action[];
@@ -274,6 +303,8 @@ export interface Pet {
   news: News | null;
   hasCalled: boolean;
   puffs: Puff[];
+  /** The last word it said, until somebody has taken it from here to make it heard (voice/voices.ts). */
+  said: string | null;
   butterfly: Butterfly | null;
   bubbles: Bubble[];
   box: Box | null;
@@ -281,6 +312,8 @@ export interface Pet {
   prop: Prop | null;
   /** The one it does something with right now. */
   mate: Mate | null;
+  /** Where all the others are. */
+  others: readonly Neighbour[];
   goal: Goal | null;
   /** What it hears, if that is music. */
   music: Music | null;

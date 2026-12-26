@@ -1,33 +1,47 @@
 /** Moving the body: over the floor, and up and down on its legs. */
 import { bodyOf } from "./animals";
+import { pairOf } from "./bodies";
 import { farFromHome } from "./frame";
 import type { Gait } from "./gaits";
+import { SPRINGS, isStiff } from "./limbs";
 import { type Pet, type Spot, type Want, chase } from "./pet";
 import { GRAVITY, LEG, STEP } from "./skeleton";
+import { STRIDES } from "./strides";
 import { type Surface, type World, surfaceUnder } from "./surfaces";
-import { clamp, fraction, nearestTurn } from "./vectors";
+import { clamp, during, fraction, nearestTurn } from "./vectors";
 
 export function swayBody(pet: Pet, want: Want): void {
+  const { sways } = STRIDES[bodyOf(pet).stride];
   const isStepping = Math.hypot(pet.vx, pet.vz) > 3 || want.isTreading;
   for (const front of [true, false]) {
     const down = LEG.filter((leg, i) => leg.front === front && pet.legs[i]!.mode === "down");
-    const lean = isStepping && down.length === 1 ? down[0]!.side * 1.5 : 0;
+    const lean = isStepping && down.length === 1 ? down[0]!.side * 1.5 * sways : 0;
     chase(front ? pet.sway.front : pet.sway.hind, lean + ((front ? want.lean : want.wiggle) ?? 0), 15, 0.6);
   }
 }
 
-/** The head rides on the neck like on a soft spring: it follows the chest a moment later, and nods when it stops. */
-export function bobHead({ head: { height }, chest }: Pet): void {
-  height.v += ((chest.y - height.at) * 17 ** 2 - 2 * 0.42 * 17 * (height.v - chest.vy)) * STEP;
+/** The head rides on the neck like on a soft spring: it follows the chest a moment later, and nods when it stops. A heavy one goes down with every step. */
+export function bobHead(pet: Pet): void {
+  const { head: { height }, chest, stride } = pet;
+  const { nods } = STRIDES[bodyOf(pet).stride];
+  const steps = pet.inAir ? 0 : during(Math.hypot(pet.vx, pet.vz), 6, 18);
+  const goal = chest.y + Math.sin(stride * Math.PI * 4) * nods * steps;
+  height.v += ((goal - height.at) * 17 ** 2 - 2 * 0.42 * 17 * (height.v - chest.vy)) * STEP;
   height.at = clamp(height.at + height.v * STEP, chest.y - 2.6, chest.y + 2.6);
 }
 
 const isOnFloor = (pet: Pet, surfaces: readonly Surface[]): boolean => surfaces.some((surface) => Math.abs(surface.y - pet.floor) < 0.6 && pet.x >= surface.from - 6 && pet.x <= surface.to + 6);
 
+/** What has to be over a surface to come down on it. On the way up that is its paws too, or they would be pulled up through it. */
+function lowestInAir({ hip, chest, legs }: Pet): number {
+  const body = Math.min(hip.y, chest.y);
+  return hip.vy + chest.vy > 0 ? Math.min(body, ...legs.map(({ at }) => at[1])) : body;
+}
+
 export function findFloor(pet: Pet, surfaces: readonly Surface[]): void {
   if (!pet.inAir && !isOnFloor(pet, surfaces)) leaveFloor(pet);
   if (!pet.inAir) return;
-  const under = surfaceUnder(surfaces, pet.x, Math.min(pet.hip.y, pet.chest.y));
+  const under = surfaceUnder(surfaces, pet.x, lowestInAir(pet));
   // Its body may dip below the edge as it lands: what is right under it stays its floor.
   if (under && (under.y > pet.floor || !isOnFloor(pet, surfaces)) && under.y !== pet.floor) {
     pet.floor = under.y;
@@ -38,6 +52,7 @@ export function findFloor(pet: Pet, surfaces: readonly Surface[]): void {
 
 export function leaveFloor(pet: Pet): void {
   pet.inAir = true;
+  pet.settling = 0;
   for (const leg of pet.legs) leg.mode = "air";
 }
 
@@ -100,6 +115,35 @@ function settleAt(pet: Pet, point: Spot): void {
   pet.vz += (dz * speed - pet.vz) * share;
 }
 
+/** A cat bends and stretches its back as it runs. On hooves the back is stiff, and rocks only a little: the longer the legs, the more there is to hold. */
+const STIFF_BACK = { pull: 420, brake: 34 };
+
+/** Turns the body level again as it gallops, without lifting it. */
+export function steadyBack(pet: Pet, { running }: Gait): void {
+  const { hip, chest, pose } = pet;
+  const [tilt, speed] = [chest.y - hip.y - (pose.chest.at - pose.hip.at), chest.vy - hip.vy];
+  const twist = ((tilt * STIFF_BACK.pull + speed * STIFF_BACK.brake) * bodyOf(pet).legs * running * STEP) / 2;
+  chest.vy -= twist;
+  hip.vy += twist;
+}
+
+/** Hips and chest are the two ends of one back: neither gets away from the other further than the back is long, or steeper than this animal can. */
+export function holdTogether(pet: Pet): void {
+  const { hip, chest } = pet;
+  const { spine, steepest } = bodyOf(pet);
+  const rise = chest.y - hip.y;
+  // Its behind may go up further than its chest: it bucks, and lands front feet first.
+  const over = rise - clamp(rise, -spine * STEEPEST_DOWN, spine * Math.sin(steepest));
+  if (!over) return;
+  chest.y -= over / 2;
+  hip.y += over / 2;
+  if ((chest.vy - hip.vy) * over > 0) chest.vy = hip.vy = (chest.vy + hip.vy) / 2;
+}
+const STEEPEST_DOWN = 0.95;
+
+/** So much more than its length, with the shoulder that comes along. */
+const STRETCHES = 1.25;
+
 /**
  * Up and down. Legs can only push: a girdle with a foot down stands on a spring, one without a foot down falls.
  * A planted foot that is far behind or in front holds the body lower, which is the bob you see in a walk.
@@ -107,9 +151,14 @@ function settleAt(pet: Pet, point: Spot): void {
 export function holdUp(pet: Pet, front: boolean, gait: Gait, want: Want): void {
   const body = front ? pet.chest : pet.hip;
   const height = (front ? pet.pose.chest : pet.pose.hip).at - (want.dip ?? 0);
-  const planted = LEG.flatMap((leg, i) => (leg.front === front && pet.legs[i]!.mode === "down" ? [i] : []));
-  // With both front paws busy, the back holds the chest up from the hind legs.
-  const isHeldByBack = front && (want.paws?.filter(({ leg }) => LEG[leg]!.front).length === 2 || want.isTreading);
+  const { limbs, fullLeg, lowest: lies } = bodyOf(pet);
+  const spring = SPRINGS[limbs];
+  // A leg that is as long as it gets cannot push any more.
+  const isOutOfReach = body.y - pet.floor > fullLeg[pairOf(front)] * STRETCHES;
+  const planted = isOutOfReach ? [] : LEG.flatMap((leg, i) => (leg.front === front && pet.legs[i]!.mode === "down" ? [i] : []));
+  // With both front paws busy, the back holds the chest up from the hind legs. Stiff ones are let down by it, too: they do not take a fall.
+  const isComingDown = isStiff(limbs) && LEG.every((leg, i) => (leg.front ? pet.legs[i]!.mode === "back" : true)) && pet.legs.some(({ mode }, i) => !LEG[i]!.front && mode === "down");
+  const isHeldByBack = front && (want.paws?.filter(({ leg }) => LEG[leg]!.front).length === 2 || want.isTreading || isComingDown);
   let push = -GRAVITY;
   if ((planted.length || isHeldByBack) && !(pet.inAir && body.vy > 0)) {
     const dips = planted.map((i) => {
@@ -119,15 +168,18 @@ export function holdUp(pet: Pet, front: boolean, gait: Gait, want: Want): void {
     const goal = pet.floor + height - dips.reduce((sum, dip) => sum + dip, 0) / Math.max(1, dips.length)
       // Two little push-offs in every stride.
       + Math.sin((pet.stride + (front ? 0.12 : 0)) * Math.PI * 4) * gait.bounce;
-    push = Math.max(-GRAVITY, (goal - body.y) * 900 - body.vy * 42);
+    push = Math.max(-GRAVITY, (goal - body.y) * spring.push - body.vy * spring.brake);
     // Running: the second half of each step throws the body into the next jump.
     const part = Math.max(...planted.map((i) => fraction(pet.stride + pet.starts[i]! + 1) / gait.down));
     const flight = (1 - gait.down) / gait.strides;
-    if (gait.running > 0.1 && part > 0.4 && !pet.inAir) push += gait.running * (GRAVITY * flight * 0.42 - body.vy) * 38;
+    const isGalloping = gait.running > 0.1 && !pet.inAir;
+    if (isGalloping && part > 0.4) push += gait.running * (GRAVITY * flight * 0.42 - body.vy) * 38;
+    // Legs that were pressed together stand up again. They do not throw the body into the air.
+    if (isStiff(limbs) && !isGalloping && push > 0) push = Math.min(push, Math.max(0, Math.sqrt(2 * GRAVITY * Math.max(0, goal - body.y)) - body.vy) / STEP);
   }
   body.vy += push * STEP;
   body.y += body.vy * STEP;
-  const lowest = pet.floor + bodyOf(pet).lowest;
+  const lowest = pet.floor + lies;
   if (body.y < lowest) {
     body.y = lowest;
     body.vy = Math.max(0, body.vy);

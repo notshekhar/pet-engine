@@ -8,18 +8,25 @@ import { type Vec, add, between, minus, mix, size, unit } from "./vectors";
 /** The thread is a chain of points this far apart. Rolling away unwinds it, rolling back over it winds it in. */
 export const THREAD_LINK = 1.6;
 
+const linkOf = ({ scale }: Wool): number => THREAD_LINK * scale;
+
 export const LOOSE_LINKS = 18;
 
 const MOST_LINKS = 58;
 
+/** What a dog can carry. */
+const BALL_SIZE = 3.4;
+
 /** Less wool on the ball, smaller ball. */
-export const woolSize = (wool: Pick<Wool, "thread">): number => mix(5.8, 4.5, (wool.thread.length - LOOSE_LINKS) / (MOST_LINKS - LOOSE_LINKS));
+export const woolSize = ({ is, thread, scale }: Pick<Wool, "is" | "thread" | "scale">): number =>
+  scale * (is === "ball" ? BALL_SIZE : mix(5.8, 4.5, (thread.length - LOOSE_LINKS) / (MOST_LINKS - LOOSE_LINKS)));
 
 export const THREAD_LIES = 0.35;
 
 /** The thread leaves the ball on the side where it lies. */
-export function threadStart({ x, y, z, out, thread }: Wool, floor: number): Vec {
-  const start = add([x, y, z], unit(out), woolSize({ thread }) * 0.92);
+export function threadStart(wool: Wool, floor: number): Vec {
+  const { x, y, z, out } = wool;
+  const start = add([x, y, z], unit(out), woolSize(wool) * 0.92);
   start[1] = Math.max(start[1], floor + THREAD_LIES);
   return start;
 }
@@ -27,14 +34,15 @@ export function threadStart({ x, y, z, out, thread }: Wool, floor: number): Vec 
 /** Rolling pays the thread out and lays it down. In the air it only comes off the ball when it is pulled tight. */
 export function unwind(wool: Wool, floor: number): void {
   const { thread, threadBefore } = wool;
+  const linked = linkOf(wool);
   const middle: Vec = [wool.x, wool.y, wool.z];
   wool.out = unit(between(unit(wool.out), unit(minus(thread[2]!, middle)), 14 * STEP));
   const isOnFloor = wool.y < floor + woolSize(wool) + 0.1;
   const start = threadStart(wool, floor);
-  while (thread.length < MOST_LINKS && size(minus(start, thread[0]!)) > THREAD_LINK * (isOnFloor ? 1.05 : 1.7)) {
+  while (thread.length < MOST_LINKS && size(minus(start, thread[0]!)) > linked * (isOnFloor ? 1.05 : 1.7)) {
     const way = unit(minus(start, thread[0]!));
     // Wool that was wound up does not lie straight: it is laid down loosely, in waves.
-    const link = isOnFloor ? add(add(thread[0]!, way, THREAD_LINK * 0.8), [-way[2], 0, way[0]], Math.sin(thread.length * 0.7) * THREAD_LINK * 0.55) : add(thread[0]!, way, THREAD_LINK);
+    const link = isOnFloor ? add(add(thread[0]!, way, linked * 0.8), [-way[2], 0, way[0]], Math.sin(thread.length * 0.7) * linked * 0.55) : add(thread[0]!, way, linked);
     thread.unshift(link);
     threadBefore.unshift([...link]);
   }
@@ -52,6 +60,7 @@ const THREAD_PASSES = 7;
 export function moveThread(pet: Pet, floor: number, surfaces: readonly Surface[]): void {
   const { wool } = pet;
   const { thread, threadBefore } = wool;
+  const linked = linkOf(wool);
   const start = threadStart(wool, floor);
   // The ball may lie on an edge that the thread hangs over: every point has its own floor.
   const floors = thread.map((point) => floorUnder(surfaces, point));
@@ -59,9 +68,9 @@ export function moveThread(pet: Pet, floor: number, surfaces: readonly Surface[]
   pushThread(pet, floors);
   for (let pass = 0; pass < THREAD_PASSES; pass++) {
     // From the ball to the end and back, so that a pull reaches the whole thread in one step.
-    for (let i = 0; i < thread.length; i++) holdLink(thread, start, i);
-    for (let i = thread.length - 1; i >= 0; i--) holdLink(thread, start, i);
-    for (let i = 2; i < thread.length; i++) keepApart(thread[i - 2]!, thread[i]!, THREAD_LINK * 1.45);
+    for (let i = 0; i < thread.length; i++) holdLink(thread, start, i, linked);
+    for (let i = thread.length - 1; i >= 0; i--) holdLink(thread, start, i, linked);
+    for (let i = 2; i < thread.length; i++) keepApart(thread[i - 2]!, thread[i]!, linked * 1.45);
     keepOutOfBall(wool);
     thread.forEach((point, i) => { point[1] = Math.max(point[1], floors[i]! + THREAD_LIES); });
   }
@@ -93,12 +102,12 @@ function pullTogether(a: Vec, b: Vec, off: number, share: number): void {
 
 const farApart = (a: Vec, b: Vec): number => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1e-6;
 
-function holdLink(thread: Vec[], start: Vec, i: number): void {
+function holdLink(thread: Vec[], start: Vec, i: number, linked: number): void {
   // The ball itself is not moved by its thread.
   const a: Vec = i ? thread[i - 1]! : [...start];
   const b = thread[i]!;
   const far = farApart(a, b);
-  if (far > THREAD_LINK) pullTogether(a, b, (far - THREAD_LINK) / far, i ? 0.5 : 0);
+  if (far > linked) pullTogether(a, b, (far - linked) / far, i ? 0.5 : 0);
 }
 
 function keepApart(a: Vec, b: Vec, least: number): void {

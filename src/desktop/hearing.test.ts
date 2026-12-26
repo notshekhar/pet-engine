@@ -74,8 +74,26 @@ describe("listening along", () => {
     ears.playing = [BROWSER];
     hearing.isOn = true;
     jest.advanceTimersByTime(1000);
-    ears.hear!("moment", [-20, 0, -40]);
-    expect(told).toEqual([{ what: "start", x: 1100, y: 250, beat: null }]);
+    ears.hear!("moment", [-20, 0, -40, []]);
+    expect(told).toEqual([{ what: "start", x: 1100, y: 250, beat: null, tune: null }]);
+  });
+
+  test("the pets' own calls are neither heard nor taken for an app that plays something", () => {
+    const { ears, hearing, told } = setUp();
+    hearing.isOn = true;
+    jest.advanceTimersByTime(10_000);
+    hearing.coverFor(1);
+    ears.playing = [EDITOR];
+    jest.advanceTimersByTime(1500);
+    expect(ears.hear).toBeNull();
+    ears.playing = [BROWSER];
+    jest.advanceTimersByTime(3000);
+    hearing.coverFor(1);
+    ears.hear!("moment", [-20, 0, -40, []]);
+    expect(told).toEqual([]);
+    jest.advanceTimersByTime(1500);
+    ears.hear!("moment", [-20, 0, -40, []]);
+    expect(told).toHaveLength(1);
   });
 
   test("whoever says no is not asked all the time", () => {

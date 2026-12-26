@@ -2,7 +2,7 @@
  * What there is to stand on, as the app tells it: a Dock, the tops of windows, the bottom of the screen. They come and go
  * and move while a pet stands on them, so all it knows of one is its id.
  */
-import { arcOf } from "./flight";
+import { JUMPS_OVER, arcOf } from "./flight";
 import type { Pet, Wool } from "./pet";
 import { type Vec, add, clamp } from "./vectors";
 
@@ -14,6 +14,8 @@ export interface Surface {
   readonly y: number;
   /** Where pets live while it is there. */
   readonly isHome?: boolean;
+  /** It is the floor of a box with walls this high, in cm (pens.ts). */
+  readonly walls?: number;
 }
 
 export interface World {
@@ -49,13 +51,14 @@ export const surfaceAt = (surfaces: readonly Surface[], x: number, floor: number
 
 /** Pets keep this far from the ends of what they walk on. */
 const EDGE = 14;
-/** And this far from bars: over an edge a nose can hang, but not through a wall. */
+/** And this far from bars and walls: over an edge a nose can hang, but not through a wall. */
 const FROM_BARS = 24;
 
 /** The part of its surface a pet may walk on. */
 export function roomOf(pet: Pet, world: World): [from: number, to: number] {
-  const { from, to } = surfaceAt(world.surfaces, pet.x, pet.floor) ?? { from: world.left, to: world.right };
-  const keeps = world.isCage ? FROM_BARS : EDGE;
+  const here = surfaceAt(world.surfaces, pet.x, pet.floor);
+  const { from, to } = here ?? { from: world.left, to: world.right };
+  const keeps = world.isCage || here?.walls ? FROM_BARS : EDGE;
   return [Math.min(from + keeps, pet.x), Math.max(to - keeps, pet.x)];
 }
 
@@ -77,30 +80,37 @@ export interface Jump {
   /** Where it jumps from, and where it lands. */
   readonly from: number;
   readonly x: number;
+  /** How high it goes over the higher of the two, in cm. */
+  readonly high: number;
 }
 
 type Span = readonly [from: number, to: number];
 
 function jumpUp(x: number, room: Span, [a, b]: Span): Jump {
   const start = clamp(clamp(x, a - LONGEST_JUMP / 2, b + LONGEST_JUMP / 2), ...room);
-  return { from: start, x: clamp(start, Math.min(b, a + 20), Math.max(a, b - 20)) };
+  return { high: JUMPS_OVER, from: start, x: clamp(start, Math.min(b, a + 20), Math.max(a, b - 20)) };
 }
 
 /** Its tail end has to be past the edge too, in cm. */
 const TAIL_CLEARS = 9;
 
+/** The higher it hops the steeper it comes down: so it gets to what is right under it, past something else that is in the way. */
+const HOPS_DOWN = [JUMPS_OVER, 22, 34] as const;
+
 /** Down from the very edge, and so far out that it is past the edge before it is as low as where it left: or it lands where it was. */
 function jumpDown(x: number, room: Span, [a, b]: Span, rise: number): Jump[] {
   const start = clamp(clamp(x, a, b), ...room);
-  const { over, lasts } = arcOf(rise);
   const edge = clamp(start, a, b);
   const clears = edge - start + Math.sign(edge - start) * TAIL_CLEARS;
-  const lands = start + (clears * lasts) / over;
-  return lands >= a && lands <= b ? [{ from: start, x: lands }] : [];
+  return HOPS_DOWN.map((high): Jump => {
+    const { over, lasts } = arcOf(rise, high);
+    return { from: start, x: start + (clears * lasts) / over, high };
+  }).filter(({ x: lands }) => lands >= a && lands <= b);
 }
 
-/** The jump that takes a pet to `target`, or null when it cannot get there in one. */
+/** The jump that takes a pet to `target`, or null when it cannot get there in one. Nobody jumps into a box, or out of it. */
 export function jumpTo(pet: Pet, world: World, target: Surface): Jump | null {
+  if (target.walls || surfaceAt(world.surfaces, pet.x, pet.floor)?.walls) return null;
   const rise = target.y - pet.floor;
   if (Math.abs(rise) < ON_IT || rise > HIGHEST_JUMP) return null;
   const [from, to] = roomOf(pet, world);

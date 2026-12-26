@@ -3,7 +3,7 @@ import type { PetKind } from "../engine/animals";
 import type { PetSettings } from "./protocol";
 
 /** More would be a crowd, and a warm laptop. */
-export const MOST_PETS = 5;
+export const MOST_PETS = 10;
 
 type Chosen = Pick<PetSettings, "kind" | "friends">;
 

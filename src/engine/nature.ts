@@ -1,59 +1,10 @@
 /** What each animal is like: what it says about itself, how fast it lives, what it loves to do, and what only it does. */
 import type { PetKind } from "./animals";
-import type { PastimeName } from "./pastimes";
-import type { Pet, Plan } from "./pet";
+import { CAT, DOG, DOG_LIKES, type Nature, chatter, more, playBow, rub, spook, washFace, wonder, yawn } from "./habits";
+import type { Pet } from "./pet";
+import { ZOO_NATURES } from "./zooNature";
 
-/** Everything a pet may think of doing when nobody tells it anything (ideas.ts). */
-export type IdeaName =
-  | "walk" | "trot" | "run" | "jump" | "hops" | "zoomies" | "sniff" | "tumble" | "peek"
-  | "rollOver" | "hunt" | "bubbles" | "box" | "pushUps" | "hello" | "dance" | "lookOut" | "dig" | "scratch" | "sneeze" | "groom" | "knead" | "chaseTail" | "stretch" | "meow"
-  | "look" | "sit" | "loaf" | "sleep"
-  | "goHome" | "travel" | "fetch" | "stalk" | "play" | "juggle" | "visitWool" | "work" | "rattle" | "groove" | "watch"
-  | PastimeName;
-
-/** Something that belongs to this animal, or to all of its family. */
-export interface Habit {
-  readonly name: string;
-  readonly weight: number;
-  /** It goes somewhere with this one, so a pet that follows you leaves it out. */
-  readonly roams?: boolean;
-  /** `x` is where it is, and `way` the way it looks: 1 is right. */
-  readonly plan: (at: { readonly x: number; readonly way: 1 | -1 }) => readonly Plan[];
-}
-
-export interface Nature {
-  /** For whoever picks an animal in the settings. */
-  readonly about: string;
-  /** How fast it goes about things: 1 is a plain cat. */
-  readonly brisk: number;
-  /** How much more, or less, it likes an idea than others do. */
-  readonly likes: Partial<Record<IdeaName, number>>;
-  readonly habits: readonly Habit[];
-  /** What it says when you stroke it. */
-  readonly melts: string;
-  /** What it does about good news. */
-  readonly joy: readonly Plan[];
-  /** Its legs run while it dreams. */
-  readonly runsInDreams?: boolean;
-}
-
-const spook: Habit = { name: "spook", weight: 1.6, roams: true, plan: () => [{ do: "spook" }, { do: "groom", for: 2.6 }] };
-const chatter: Habit = { name: "chatter", weight: 1.6, plan: () => [{ do: "chatter" }] };
-const rub: Habit = { name: "rub", weight: 2, plan: () => [{ do: "rub" }] };
-const yawn: Habit = { name: "yawn", weight: 1.2, plan: () => [{ do: "yawn" }] };
-const playBow: Habit = { name: "playBow", weight: 3.5, plan: () => [{ do: "playBow" }] };
-const wonder: Habit = { name: "wonder", weight: 2.4, plan: () => [{ do: "wonder" }] };
-const washFace: Habit = { name: "washFace", weight: 4, plan: () => [{ do: "washFace" }] };
-
-/** Said louder, or done more, by one of the family. */
-const more = (habit: Habit, times: number): Habit => ({ ...habit, weight: habit.weight * times });
-
-const JUMPS_FOR_JOY: readonly Plan[] = [{ do: "jump", high: 20 }, { do: "cheer" }];
-
-const CAT: Pick<Nature, "brisk" | "melts" | "joy"> = { brisk: 1, melts: "prrr", joy: JUMPS_FOR_JOY };
-/** Dogs do not stalk, juggle or fit into boxes. They fetch. */
-const DOG_LIKES: Nature["likes"] = { fetch: 2.5, play: 1.4, sniff: 2.4, dig: 1.6, chaseTail: 1.8, stalk: 0, box: 0.3, juggle: 0.3, peek: 0.4, loaf: 0.3, hunt: 0.6 };
-const DOG: Pick<Nature, "brisk" | "melts" | "joy" | "runsInDreams"> = { brisk: 1.15, melts: "hehe", joy: [{ do: "chaseTail" }, { do: "playBow" }], runsInDreams: true };
+export type { Habit, IdeaName, Nature } from "./habits";
 
 export const NATURES: Record<PetKind, Nature> = {
   black: {
@@ -98,38 +49,39 @@ export const NATURES: Record<PetKind, Nature> = {
   },
   shiba: {
     ...DOG, brisk: 1, melts: "hmf", about: "Stubborn and dramatic. Says no, lies down, and screams if it has to.",
-    likes: { ...DOG_LIKES, fetch: 1, groom: 1.5, loaf: 1, campfire: 2.2, coffee: 1.8 },
+    likes: { ...DOG_LIKES, chaseTail: 1.8, fetch: 1, loaf: 1, campfire: 2.2 },
     habits: [{ name: "refuse", weight: 5, plan: () => [{ do: "refuse" }] }, { name: "scream", weight: 4, plan: () => [{ do: "scream" }] }, more(playBow, 0.5), wonder],
   },
   corgi: {
     ...DOG, brisk: 1.25, about: "Sunshine on short legs. Shakes its behind, then lies flat as a pancake.",
-    likes: { ...DOG_LIKES, zoomies: 2.8, hello: 1.8, trot: 1.6, skateboard: 2.6 },
+    likes: { ...DOG_LIKES, chaseTail: 1.8, zoomies: 2.8, hello: 1.8, trot: 1.6, skateboard: 2.6 },
     habits: [{ name: "shimmy", weight: 5, plan: () => [{ do: "shimmy" }] }, { name: "sploot", weight: 5, plan: () => [{ do: "sploot" }] }, playBow, wonder],
   },
   dachshund: {
     ...DOG, about: "Small dog, huge opinion. Follows every trail, digs, and barks at things you cannot see.",
-    likes: { ...DOG_LIKES, sniff: 4, dig: 4, lookOut: 0.5, plant: 2.4 },
+    likes: { ...DOG_LIKES, chaseTail: 1.8, sniff: 4, dig: 4, lookOut: 0.5 },
     habits: [{ name: "guard", weight: 6, plan: () => [{ do: "guard" }] }, playBow, wonder, { name: "burrow", weight: 3, roams: true, plan: ({ x, way }) => [{ do: "sniff", x: x + way * 45 }, { do: "dig", for: 3.6 }, { do: "guard" }] }],
   },
   rabbit: {
     brisk: 1.1, melts: "tk tk", about: "Jumps with a twist when it is happy, thumps when it is not, and washes its ears.",
-    likes: { hops: 4, lookOut: 2.2, rollOver: 1.6, dig: 1.8, hunt: 0.2, stalk: 0, play: 0.6, fetch: 0.3, pushUps: 0.3, box: 0.7, sniff: 1.6, scratch: 1.4, plant: 3.4, fishing: 0.3 },
+    likes: { hops: 4, lookOut: 2.2, rollOver: 1.6, dig: 1.8, box: 0.7, sniff: 1.6, scratch: 1.4, plant: 3.4 },
     habits: [{ name: "binky", weight: 7, roams: true, plan: ({ x, way }) => [{ do: "go", x: x + way * 40, pace: "run" }, { do: "binky" }, { do: "binky" }] }, { name: "thump", weight: 3.5, plan: () => [{ do: "thump" }] }, washFace],
     joy: [{ do: "binky" }, { do: "binky" }, { do: "cheer" }],
   },
   fox: {
     brisk: 1.1, melts: "hehehe", about: "Sly and quick. Listens for mice, dives after them and laughs about it.",
-    likes: { stalk: 3, sniff: 2, dig: 1.6, hunt: 1.6, zoomies: 1.5, peek: 1.4, fetch: 1.6, pushUps: 0.4, meow: 1.5, campfire: 2.6, guitar: 1.6 },
+    likes: { sniff: 2, dig: 1.6, hunt: 1.6, zoomies: 1.5, peek: 1.4, meow: 1.5, campfire: 2.6, guitar: 1.6 },
     habits: [{ name: "mousing", weight: 8, roams: true, plan: ({ x, way }) => [{ do: "listen", x: x + way * MOUSE_IS }, { do: "jump", x: x + way * MOUSE_IS, high: 34 }, { do: "dig", for: 1.3 }] }, { name: "cackle", weight: 3.5, plan: () => [{ do: "cackle" }] }, more(playBow, 0.7)],
     joy: [{ do: "jump", high: 26 }, { do: "cackle" }],
     runsInDreams: true,
   },
   "red-panda": {
     brisk: 0.85, melts: "wheek", about: "Shy and soft. Puts both arms up to look terrible, and nobody is afraid.",
-    likes: { travel: 1.6, rollOver: 2.4, sleep: 1.6, loaf: 2, lookOut: 1.6, hunt: 0.6, zoomies: 0.5, run: 0.5, painting: 2, sunbathe: 1.8 },
+    likes: { travel: 1.6, rollOver: 2.4, sleep: 1.6, loaf: 2, lookOut: 1.6, zoomies: 0.5, run: 0.5, painting: 2, sunbathe: 1.8 },
     habits: [{ name: "armsUp", weight: 7, plan: () => [{ do: "armsUp" }] }, washFace, more(yawn, 2)],
     joy: [{ do: "armsUp" }, { do: "cheer" }],
   },
+  ...ZOO_NATURES,
 };
 
 /** How far in front of a fox the mouse is that it hears, in cm. */

@@ -4,6 +4,7 @@
  */
 import type { Act } from "./actions";
 import { bodyOf } from "./animals";
+import { pairOf } from "./bodies";
 import { facing, wayOf } from "./expressions";
 import { skid } from "./feet";
 import { type Arc, GRIPS, JUMPS_OVER, arcOf } from "./flight";
@@ -51,6 +52,7 @@ function pushOff(pet: Pet, far: number, { up, lasts }: Arc): void {
   pet.chest.vy = up + first;
   pet.hip.vy = up - first;
   pet.inAir = true;
+  pet.settling = 0;
 }
 
 function landed(pet: Pet, action: Action, want: Want): boolean {
@@ -71,9 +73,10 @@ const LEAST_FORWARD = 95;
 const LEAVES = 20;
 
 /** Something of it has the floor again: a paw, or its belly when its legs are short. */
-function isTouchingDown({ chest, hip, floor, legs, kind }: Pet): boolean {
+function isTouchingDown(pet: Pet): boolean {
+  const { chest, hip, floor, legs } = pet;
   if ((chest.vy + hip.vy) / 2 > LEAVES) return false;
-  return legs.some(({ mode }) => mode === "down") || Math.min(chest.y, hip.y) < floor + bodyOf({ kind }).lowest + 0.1;
+  return legs.some(({ mode }) => mode === "down") || Math.min(chest.y, hip.y) < floor + bodyOf(pet).lowest + 0.1;
 }
 
 /** In the air its back lies along its way: nose up when it rises, and nose down when it falls. */
@@ -82,7 +85,8 @@ export function pitchInAir(pet: Pet): void {
   // Turning on would hold one end of it up, and the paws there would never come down.
   if (isTouchingDown(pet)) return;
   const angle = Math.atan2(climbs, Math.max(LEAST_FORWARD, Math.hypot(pet.vx, pet.vz)));
-  const wanted = bodyOf(pet).spine * Math.sin(clamp(angle * 0.85, -0.62, 0.95));
+  const { spine, steepest } = bodyOf(pet);
+  const wanted = spine * Math.sin(clamp(angle * 0.85, -0.62, Math.min(0.95, steepest * 0.85)));
   const [rise, speed] = [pet.chest.y - pet.hip.y, pet.chest.vy - pet.hip.vy];
   const twist = (((wanted - rise) * 330 - speed * 32) * STEP) / 2;
   pet.chest.vy += twist;
@@ -117,7 +121,7 @@ export function flyFeet(pet: Pet): void {
     const isRising = body.vy > STANDS;
     if (leg.mode === "down") {
       // A foot stays where it pushes until its leg is straight.
-      if (isRising && body.y - pet.floor > fullLeg) leg.mode = "air";
+      if (isRising && body.y - pet.floor > fullLeg[pairOf(front)]) leg.mode = "air";
       skid(pet, leg, i, LANDING_REACHES);
       return;
     }
@@ -129,7 +133,28 @@ export function flyFeet(pet: Pet): void {
     leg.at = between(add(leg.at, [pet.vx, body.vy, pet.vz], STEP), goal, 0.075);
     touchDown(pet, leg, isRising);
   });
-  if (pet.legs.every((leg) => leg.mode === "down") && pet.hip.vy < STANDS && pet.chest.vy < STANDS) pet.inAir = false;
+  if (isWithinReach(pet)) pet.settling += STEP;
+  const isStanding = pet.legs.every((leg) => leg.mode === "down") && pet.hip.vy < STANDS && pet.chest.vy < STANDS;
+  if (isStanding || pet.settling > SETTLES_IN) standOnFloor(pet);
+}
+
+/**
+ * Long legs bounce, and never have all four feet down at the same moment. After this long, in seconds, it stands anyway:
+ * as long as it counts as flying nothing brakes it, and it would slide on and on.
+ */
+const SETTLES_IN = 0.12;
+
+/** Coming down, and so low that both ends of it could stand. */
+function isWithinReach(pet: Pet): boolean {
+  const { chest, hip, floor } = pet;
+  const { fullLeg } = bodyOf(pet);
+  return (chest.vy + hip.vy) / 2 < LEAVES && chest.y - floor < fullLeg.front && hip.y - floor < fullLeg.hind;
+}
+
+/** A foot that is still up is put down where it belongs. */
+function standOnFloor(pet: Pet): void {
+  pet.inAir = false;
+  for (const leg of pet.legs) if (leg.mode === "air") leg.mode = "back";
 }
 
 /** Slower than this, up, its body is no longer leaving the floor, in cm a second: it only settles on its legs. */

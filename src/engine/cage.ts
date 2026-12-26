@@ -41,22 +41,25 @@ export const LOCK_SIZE = 7;
 /** The lock hangs on the bars in front, to the right, over the heads of those who sit there. */
 export const lockOf = ({ x, wide, y }: Pick<Cage, "x" | "wide" | "y">): Vec => [x + wide / 2 - 24, y + 48, CAGE_DEEP];
 
-/** Room for one of them, and so much more for each of the others, in cm. */
-const ROOM_FOR_ONE = 150;
-const ROOM_FOR_MORE = 45;
+/** Room to turn round in, and so much more for each of them as large as a cat, in cm. */
+const ROOM_TO_TURN = 105;
+const ROOM_FOR_ONE = 45;
 
-/** From its middle to its nose or tail, in cm: nobody stands under the bars when it drops. */
+/** From the middle of a cat to its nose or tail, in cm: nobody stands under the bars when it drops. */
 const HALF_A_PET = 30;
 
-const widthFor = (count: number, { from, to }: Surface): number => Math.min(ROOM_FOR_ONE + ROOM_FOR_MORE * (count - 1), to - from);
+const widthFor = (sizes: readonly number[], { from, to }: Surface): number => Math.min(ROOM_TO_TURN + ROOM_FOR_ONE * sum(sizes), to - from);
+const sum = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
+const sizesOf = (pets: readonly Pet[]): number[] => pets.map(({ size }) => size);
 
 const middleOf = ({ from, to }: Surface): number => (from + to) / 2;
 
 /** `isShut`: they were in it when they were last seen, and nobody has let them out. */
-export function newCage(count: number, world: World, isShut: boolean): Cage | null {
+/** `sizes`: of those who go into it. */
+export function newCage(sizes: readonly number[], world: World, isShut: boolean): Cage | null {
   const home = baseOf(world.surfaces);
   if (!home || world.depth) return null;
-  return { part: isShut ? "shut" : "comes", t: isShut ? SETTLED : 0, x: middleOf(home), wide: widthFor(count, home), y: isShut ? home.y : world.top + 10, vy: 0, line: [], home, sway: still(0), lock: still(isShut ? 1 : 0), stunned: 0 };
+  return { part: isShut ? "shut" : "comes", t: isShut ? SETTLED : 0, x: middleOf(home), wide: widthFor(sizes, home), y: isShut ? home.y : world.top + 10, vy: 0, line: [], home, sway: still(0), lock: still(isShut ? 1 : 0), stunned: 0 };
 }
 
 /** The room they live in: the cage, once it is shut, or all there is. */
@@ -88,7 +91,7 @@ function next(cage: Cage, part: Cage["part"]): void {
 export function stepCage(cage: Cage, pets: readonly Pet[], world: World): boolean {
   cage.t += STEP;
   standOn(cage, pets, baseOf(world.surfaces) ?? cage.home);
-  cage.wide += clamp(widthFor(pets.length, cage.home) - cage.wide, -WIDENS * STEP, WIDENS * STEP);
+  cage.wide += clamp(widthFor(sizesOf(pets), cage.home) - cage.wide, -WIDENS * STEP, WIDENS * STEP);
   chase(cage.sway, 0, 19, 0.12);
   chase(cage.lock, cage.part === "shut" && cage.t > LOCKS_AFTER ? 1 : 0, 26, 0.6);
   PARTS[cage.part](cage, pets, world);
@@ -127,7 +130,7 @@ const PARTS: Record<Cage["part"], (cage: Cage, pets: readonly Pet[], world: Worl
     cage.y += clamp((hangs - cage.y) * 3, -LET_DOWN, LET_DOWN) * STEP;
     cage.sway.v += Math.sin(cage.t * 2.6) * 0.1 * STEP;
     if (cage.line.length !== pets.length || !pets.every((pet) => cage.line.includes(pet))) cage.line = pets.toSorted((one, other) => one.x - other.x);
-    cage.line.forEach((pet, i) => comeUnder(cage, pet, placeFor(cage, i, pets.length), world));
+    cage.line.forEach((pet, i) => comeUnder(cage, pet, placeFor(cage, i), world));
     if (cage.t > LEAST_WAIT && pets.every((pet) => isUnder(cage, pet))) next(cage, "falls");
   },
   falls(cage, pets) {
@@ -136,7 +139,7 @@ const PARTS: Record<Cage["part"], (cage: Cage, pets: readonly Pet[], world: Worl
     if (cage.y > cage.home.y) return;
     cage.y = cage.home.y;
     // One of them got away: it is pulled up, and they try again.
-    const areIn = pets.every((pet) => !pet.hold && isBetween(cage, pet.x, HALF_A_PET / 2) && Math.abs(pet.floor - cage.home.y) < 1);
+    const areIn = pets.every((pet) => !pet.hold && isBetween(cage, pet.x, (HALF_A_PET / 2) * pet.size) && Math.abs(pet.floor - cage.home.y) < 1);
     next(cage, areIn ? "shut" : "comes");
     if (areIn) pets.forEach(getAFright);
     cage.vy = areIn ? -cage.vy * BOUNCES : 0;
@@ -161,13 +164,21 @@ const PARTS: Record<Cage["part"], (cage: Cage, pets: readonly Pet[], world: Worl
 /** It hangs there for a moment, even when all of them are there already. */
 const LEAST_WAIT = 1.6;
 
-/** Side by side, from left to right. */
-const placeFor = ({ x, wide }: Cage, i: number, count: number): number => x + (wide / 2 - HALF_A_PET - 4) * (count > 1 ? (i / (count - 1)) * 2 - 1 : 0);
+/** Side by side, from left to right, each with as much room as it needs. */
+function placeFor({ x, wide, line }: Cage, i: number): number {
+  const sizes = sizesOf(line);
+  const [first, last] = [sizes[0]!, sizes.at(-1)!];
+  const [from, to] = [x - wide / 2 + (HALF_A_PET + 4) * first, x + wide / 2 - (HALF_A_PET + 4) * last];
+  if (sizes.length === 1 || from > to) return x;
+  // Between the middles of the first and the last of them.
+  const before = sum(sizes.slice(0, i)) + (sizes[i]! - first) / 2;
+  return from + ((to - from) * before) / (sum(sizes) - (first + last) / 2);
+}
 
 /** On its way, or in the middle of something that it has to finish. */
 const ON_THE_WAY: ReadonlySet<ActionName> = new Set<Action["do"]>(["go", "travel", "jump", "land", "take", "putDown", "purr"]);
 
-const isUnder = (cage: Cage, pet: Pet): boolean => isFree(pet) && pet.plan[0]?.do === "stare" && isBetween(cage, pet.x, HALF_A_PET - 6) && Math.abs(pet.floor - cage.home.y) < 1;
+const isUnder = (cage: Cage, pet: Pet): boolean => isFree(pet) && pet.plan[0]?.do === "stare" && isBetween(cage, pet.x, (HALF_A_PET - 6) * pet.size) && Math.abs(pet.floor - cage.home.y) < 1;
 
 /** Stands in its place and stares at what hangs over it, or is on its way there. */
 function comeUnder(cage: Cage, pet: Pet, place: number, world: World): void {
@@ -201,7 +212,7 @@ const MINDS_IT: readonly (readonly Plan[])[] = [[{ do: "rattle", for: 4 }], [{ d
 function getAFright(pet: Pet, i: number): void {
   pet.goal = null;
   pet.fluff.at = 1.9;
-  if (isFree(pet)) setPlan(pet, [{ do: "jump", high: 8, x: pet.x }, ...MINDS_IT[i % MINDS_IT.length]!]);
+  if (isFree(pet)) setPlan(pet, [{ do: "flinch", high: 8, x: pet.x }, ...MINDS_IT[i % MINDS_IT.length]!]);
 }
 
 /** A body that flies against the bars shakes all of it, and so do paws that pull at them. */

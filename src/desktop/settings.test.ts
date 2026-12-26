@@ -6,18 +6,18 @@ const inMemory = (): Keep => {
   const kept = new Map<string, unknown>();
   return { get: (key) => kept.get(key), set: (key, value) => void kept.set(key, value) };
 };
-const RELEASED = { isDevBuild: false, isOnAtFirst: false };
+const RELEASED = { isDevBuild: false };
 
 describe("the pet's settings", () => {
   test("nobody has said anything yet: it lives by itself, if its app has it on", () => {
-    expect(new PetSettingsStore(inMemory(), RELEASED).current).toEqual({ on: false, kind: "black", friends: [], size: "medium", followsCursor: false, inCage: false, hears: false, showsSurfaces: false, showsSkeleton: false });
-    expect(new PetSettingsStore(inMemory(), { ...RELEASED, isOnAtFirst: true }).current.on).toBe(true);
+    expect(new PetSettingsStore(inMemory(), RELEASED).current).toEqual({ on: false, kind: "black", friends: [], size: "medium", followsCursor: false, inCage: false, hears: false, speaks: false, showsSurfaces: false, showsSkeleton: false });
+    expect(new PetSettingsStore(inMemory(), { ...RELEASED, atFirst: { on: true, hears: true } }).current).toMatchObject({ on: true, hears: true, inCage: false });
   });
 
   test("a pet that is on at first can be switched off for good", () => {
     const keep = inMemory();
-    new PetSettingsStore(keep, { ...RELEASED, isOnAtFirst: true }).save({ on: false });
-    expect(new PetSettingsStore(keep, { ...RELEASED, isOnAtFirst: true }).current.on).toBe(false);
+    new PetSettingsStore(keep, { ...RELEASED, atFirst: { on: true } }).save({ on: false });
+    expect(new PetSettingsStore(keep, { ...RELEASED, atFirst: { on: true } }).current.on).toBe(false);
   });
 
   test("a change is kept and told, and nonsense is left out", () => {

@@ -17,7 +17,9 @@ export const petBridge = (isDevBuild: boolean): PetBridge => ({
   save: (changes) => ipcRenderer.invoke(PET_CHANNELS.save, changes),
   onSettings: (listener) => listen<PetSettings>(PET_CHANNELS.settingsChanged, listener),
   surprise: () => ipcRenderer.invoke(PET_CHANNELS.surprise),
+  drawSurfaces: () => ipcRenderer.invoke(PET_CHANNELS.drawSurfaces),
   ready: () => ipcRenderer.invoke(PET_CHANNELS.ready),
   onMessage: (listener) => listen<PetMessage>(PET_CHANNELS.tell, listener),
+  speaking: (seconds) => ipcRenderer.invoke(PET_CHANNELS.speaking, seconds),
   catchMouse: (on) => ipcRenderer.invoke(PET_CHANNELS.catchMouse, on),
 });

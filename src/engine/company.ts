@@ -4,18 +4,24 @@
  * comes in between. Now and then something happens to all of them (surprises/), and to one that is alone too.
  */
 import { type Alarm, type Held, heldNow, lookThere, stepAlarm, thrownNow } from "./alarm";
+import { bodyOf } from "./animals";
 import { type Cage, lower, newCage, release, roomOfWool, roomWith, stepCage } from "./cage";
-import { isFree, isItself, setPlan } from "./ideas";
-import { type ActionName, type Mate, type Pet, chance, pickBetween } from "./pet";
+import { type Crowding, goOwnWay, makeRoom } from "./crowding";
+import { isItself, setPlan } from "./ideas";
+import { type Mate, type Pet, chance, pickBetween } from "./pet";
+import { roomOfPet, roomRoundWool } from "./pens";
 import { movePoint } from "./pointer";
-import { type Cast, GROUP_SCENES, type GroupScene, HELLO, type PairScene, SCENES, type Scene, type Stage } from "./scenes";
+import { canVisit } from "./places";
+import { isReady, stageOf, surfaceOf } from "./ready";
+import { type Cast, GROUP_SCENES, type GroupScene, HELLO, type PairScene, SCENES, type Scene, averageSize } from "./scenes";
+import { borrowToy, wantsOthersIn } from "./sharing";
 import { HEAD, STEP } from "./skeleton";
 import { beScared } from "./sounds/horror";
 import { type Heard, type Hearing, newHearing } from "./sounds/listeners";
 import { react } from "./sounds/react";
 import { stepPet } from "./step";
 import { type Surprise, type SurpriseName, newSurprise, pickSurprise, stepSurprise } from "./surprises";
-import { type Surface, type World, jumpTo, roomOf, surfaceAt } from "./surfaces";
+import type { Surface, World } from "./surfaces";
 import { apart } from "./together";
 
 interface Meeting {
@@ -28,13 +34,11 @@ interface Meeting {
 }
 
 /** What two pets have been through. */
-interface Bond {
+interface Bond extends Crowding {
   hasMet: boolean;
   /** They leave each other alone until then. */
   nextAt: number;
   last: string;
-  /** Seconds that they have been standing in each other. */
-  crowded: number;
 }
 
 export interface Company {
@@ -42,8 +46,12 @@ export interface Company {
   t: number;
   meetings: Meeting[];
   readonly bonds: Map<string, Bond>;
+  /** Whoever wants to be left alone, and until when. */
+  readonly aloneUntil: Map<Pet, number>;
   /** From then on all of them do something together, as soon as they can. */
   groupAt: number;
+  /** From then on one of them plays with a toy of another one, as soon as it can. */
+  borrowAt: number;
   /** Something that happens to all of them right now. */
   surprise: Surprise | null;
   surpriseAt: number;
@@ -63,7 +71,7 @@ export interface Company {
 
 export function newCompany(pets: Pet[]): Company {
   const by = { seed: pets[0]?.seed ?? 0 };
-  return { pets, t: 0, meetings: [], bonds: new Map(), groupAt: FIRST_GROUP_AFTER, surprise: null, surpriseAt: pickBetween(by, FIRST_SURPRISE.least, FIRST_SURPRISE.most), seen: [], cage: null, alarm: null, alarmAt: -Infinity, hearing: newHearing(), held: [], seed: by.seed };
+  return { pets, t: 0, meetings: [], bonds: new Map(), aloneUntil: new Map(), groupAt: FIRST_GROUP_AFTER, borrowAt: wantsOthersIn(by), surprise: null, surpriseAt: pickBetween(by, FIRST_SURPRISE.least, FIRST_SURPRISE.most), seen: [], cage: null, alarm: null, alarmAt: -Infinity, hearing: newHearing(), held: [], seed: by.seed };
 }
 
 /** Seconds between two looks at who is near whom. */
@@ -73,14 +81,21 @@ const FIRST_MEETS_AFTER = 1.5;
 /** Seconds that two of them go their own ways after a scene. */
 const LEAST_APART = 9;
 const MOST_APART = 24;
+/** And that each of them wants to be left alone by everybody, for each of the others there are: ten pets are 45 pairs, and somebody would always be calling. */
+const LEAST_ALONE = 5;
+const MOST_ALONE = 12;
 /** Seconds until all of them do something together, the first time and after that. They say hello to each other first. */
-const FIRST_GROUP_AFTER = 25;
-const LEAST_BETWEEN_GROUPS = 35;
-const MOST_BETWEEN_GROUPS = 70;
+const FIRST_GROUP_AFTER = 45;
+const LEAST_BETWEEN_GROUPS = 170;
+const MOST_BETWEEN_GROUPS = 340;
 /** This long nothing else begins, so that everybody is free; then it was not to be. */
 const GATHERS_FOR = 25;
 /** From this many on they are a group. */
 const GROUP = 3;
+
+/** A tornado does not come in the middle of a song. It does not wait for the end of the whole playlist either, in seconds. */
+const WAITS_FOR_MUSIC = 600;
+const hasMusic = ({ pets }: Company): boolean => pets.some(({ music }) => music?.isLively);
 
 /** Seconds until something happens to them, the first time and after that. */
 const FIRST_SURPRISE = { least: 150, most: 300 } as const;
@@ -89,9 +104,6 @@ const BETWEEN_SURPRISES = { least: 420, most: 960 } as const;
 
 /** Something went wrong with a part that is not over by now. */
 const LONGEST_PART = 18;
-
-/** What a pet can be called away from. A jump, a butterfly or its wool it finishes first. */
-const CAN_WAIT: ReadonlySet<ActionName> = new Set(["go", "rest", "sniff", "groom", "scratch", "knead", "lookOut", "meow", "sploot", "yawn", "play", "stalk"]);
 
 /** Moves all of them on by STEP seconds. */
 export function stepCompany(company: Company, outside: World): void {
@@ -103,7 +115,7 @@ export function stepCompany(company: Company, outside: World): void {
     company.alarm = null;
     if (pets.length > 1) walkInLine(company);
   } else if (!isCatching(company.cage) && !beSurprised(company, world) && !beAlarmed(company, world) && !beScared(company, world) && pets.length > 1) liveTogether(company, world);
-  for (const pet of pets) stepPet(pet, world, roomOfWool(pet, company.cage, outside));
+  for (const pet of pets) stepPet(pet, roomOfPet(pet, world), roomRoundWool(pet, roomOfWool(pet, company.cage, outside)));
   company.t += STEP;
 }
 
@@ -116,7 +128,7 @@ export function lockIn(company: Company, world: World): void {
   company.alarm = null;
   endMeetings(company);
   if (company.cage) lower(company.cage);
-  else company.cage = newCage(company.pets.length, world, false);
+  else company.cage = newCage(company.pets.map(({ size }) => size), world, false);
 }
 
 export function letOut(company: Company): void {
@@ -171,7 +183,7 @@ function endMeetings(company: Company): void {
 function beSurprised(company: Company, world: World): boolean {
   // Nothing large enough to surprise all of them fits through the bars, and one horror at a time is enough.
   if (company.cage || (company.hearing.horror && !company.surprise)) return false;
-  if (!company.surprise && company.t >= company.surpriseAt) surprise(company, world);
+  if (!company.surprise && company.t >= company.surpriseAt + (hasMusic(company) ? WAITS_FOR_MUSIC : 0)) surprise(company, world);
   if (company.surprise && stepSurprise(company.surprise, company.pets, world, company)) endSurprise(company);
   return company.surprise !== null;
 }
@@ -202,14 +214,25 @@ function endSurprise(company: Company): void {
 function liveTogether(company: Company, world: World): void {
   company.meetings = company.meetings.filter((meeting) => goOn(company, meeting, world));
   if (Math.floor(company.t / LOOKS_EVERY) === Math.floor((company.t - STEP) / LOOKS_EVERY)) return;
-  const isGathering = company.pets.length >= GROUP && company.t > company.groupAt;
+  for (const pet of company.pets) pet.others = company.pets.filter((other) => other !== pet).map(({ x, floor }) => ({ x, floor }));
+  // To music they do things together too, and that is not decided here (sounds/numbers.ts).
+  const isPlaying = !company.pets.some(({ music }) => music);
+  if (isPlaying && company.t > company.borrowAt && borrowToy(company.pets.filter(isReady), company, world)) company.borrowAt = company.t + wantsOthersIn(company);
+  const isGathering = isPlaying && company.pets.length >= GROUP && company.t > company.groupAt;
   if (isGathering && gather(company, world)) return;
+  pairUp(company, world, isPlaying && !isGathering);
+}
+
+/** Two that have not seen each other for a while do something together, if there is time for that now. The others get out of each other's way. */
+function pairUp(company: Company, world: World, hasTime: boolean): void {
   company.pets.forEach((one, i) => company.pets.slice(i + 1).forEach((other) => {
     const bond = bondOf(company, one, other);
-    if (isReady(one) && isReady(other) && company.t >= bond.nextAt && !isGathering) bringTogether(company, one, other, bond, world);
-    else if (!company.meetings.some(({ cast }) => cast.includes(one) && cast.includes(other))) makeRoom(one, other, bond, world);
+    if (hasTime && isSociable(company, one) && isSociable(company, other) && company.t >= bond.nextAt) bringTogether(company, one, other, bond, world);
+    else if (!company.meetings.some(({ cast }) => cast.includes(one) && cast.includes(other))) makeRoom(one, other, bond, LOOKS_EVERY, world);
   }));
 }
+
+const isSociable = ({ aloneUntil, t }: Company, pet: Pet): boolean => isReady(pet) && t >= (aloneUntil.get(pet) ?? 0);
 
 /** Everybody who is free and in the same place, when that is enough of them. True when something came of it. */
 function gather(company: Company, world: World): boolean {
@@ -234,7 +257,7 @@ const largest = (casts: readonly Pet[][]): Pet[] => casts.reduce((most, cast) =>
 function callOver(ready: readonly Pet[], place: Surface | undefined, world: World): void {
   if (!place) return;
   for (const pet of ready) {
-    if (surfaceOf(pet, world) !== place && jumpTo(pet, world, place)) setPlan(pet, [{ do: "travel", to: place.id }, { do: "rest", for: 6 }]);
+    if (surfaceOf(pet, world) !== place && canVisit(pet, world, place)) setPlan(pet, [{ do: "travel", to: place.id }, { do: "rest", for: 6 }]);
   }
 }
 
@@ -248,7 +271,7 @@ function inOrder(cast: Cast, world: World): Cast {
 
 function pickGroupScene(cast: Cast, world: World): GroupScene | undefined {
   const { from, to } = stageOf(cast[0]!, world);
-  const possible = GROUP_SCENES.filter(({ each }) => to - from >= each * cast.length);
+  const possible = GROUP_SCENES.filter(({ each }) => to - from >= each * averageSize(cast) * cast.length);
   return possible[Math.floor(chance(cast[0]!) * possible.length)];
 }
 
@@ -265,13 +288,6 @@ function bondOf({ bonds, t }: Company, one: Pet, other: Pet): Bond {
   return bond;
 }
 
-const isBusyWithSomething = ({ hasWool, butterfly, box, prop, bubbles }: Pet): boolean => hasWool || butterfly !== null || box !== null || prop !== null || bubbles.length > 0;
-
-/** It would come if somebody called it. */
-const isReady = (pet: Pet): boolean => !pet.mate && isFree(pet) && pet.mood !== "calling" && !isBusyWithSomething(pet) && pet.plan[0] !== undefined && CAN_WAIT.has(pet.plan[0].do);
-
-const surfaceOf = (pet: Pet, { surfaces }: World): Surface | undefined => surfaceAt(surfaces, pet.x, pet.floor);
-
 function bringTogether(company: Company, first: Pet, second: Pet, bond: Bond, world: World): void {
   const [one, other] = chance(first) < 0.5 ? [first, second] : [second, first];
   const [here, there] = [surfaceOf(one, world), surfaceOf(other, world)];
@@ -279,7 +295,7 @@ function bringTogether(company: Company, first: Pet, second: Pet, bond: Bond, wo
   if (here !== there) {
     bond.nextAt = company.t + LOOKS_EVERY * 8;
     // Goes to see the other one. What they do is decided when it is there.
-    if (jumpTo(one, world, there)) setPlan(one, [{ do: "travel", to: there.id }, { do: "rest", for: 2 }]);
+    if (canVisit(one, world, there)) setPlan(one, [{ do: "travel", to: there.id }, { do: "rest", for: 2 }]);
     return;
   }
   const scene = pickScene(one, other, bond, world);
@@ -299,16 +315,11 @@ function pickScene(one: Pet, other: Pet, { hasMet, last }: Bond, world: World): 
 function hasRoom(one: Pet, other: Pet, { beyond = 0 }: PairScene, world: World): boolean {
   const { from, to } = stageOf(one, world);
   const side = other.x >= one.x ? 1 : -1;
-  const [near, far] = [other.x - side * apart(one, other, 14), other.x + side * beyond];
+  const [near, far] = [other.x - side * apart(one, bodyOf(other), 14), other.x + side * beyond];
   return Math.min(near, far) >= from && Math.max(near, far) <= to;
 }
 
-function stageOf(pet: Pet, world: World): Stage {
-  const [from, to] = roomOf(pet, world);
-  return { from, to };
-}
-
-const mateOf = ({ kind, x, vx, joints }: Pet): Mate => ({ kind, x, vx, head: joints[HEAD]! });
+const mateOf = (pet: Pet): Mate => ({ kind: pet.kind, x: pet.x, vx: pet.vx, reach: bodyOf(pet).reach, head: pet.joints[HEAD]! });
 
 const mateIn = (cast: Cast, i: number): Mate => mateOf(cast[i ? i - 1 : 1]!);
 
@@ -334,9 +345,11 @@ const isWaiting = ({ mate, plan }: Pet): boolean => !mate || !plan.length || pla
 function goOn(company: Company, meeting: Meeting, world: World): boolean {
   const { cast } = meeting;
   meeting.t += STEP;
-  if (isDisturbed(company, meeting) || (cast.every(isWaiting) && !beginNextPart(meeting, world))) {
+  const isCutShort = isDisturbed(company, meeting);
+  if (isCutShort || (cast.every(isWaiting) && !beginNextPart(meeting, world))) {
     cast.forEach(leave);
     partWays(company, cast);
+    if (!isCutShort) for (const pet of cast) goOwnWay(pet, world);
     return false;
   }
   cast.forEach((pet, i) => {
@@ -347,6 +360,8 @@ function goOn(company: Company, meeting: Meeting, world: World): boolean {
 
 /** Whoever was in it together has seen enough of each other for a while. */
 function partWays(company: Company, cast: Cast): void {
+  const others = company.pets.length - 1;
+  for (const pet of cast) company.aloneUntil.set(pet, company.t + others * pickBetween(pet, LEAST_ALONE, MOST_ALONE));
   cast.forEach((one, i) => cast.slice(i + 1).forEach((other) => {
     bondOf(company, one, other).nextAt = company.t + pickBetween(one, LEAST_APART, MOST_APART);
   }));
@@ -366,29 +381,6 @@ function leave(pet: Pet): void {
   if (!pet.inAir && !pet.loose && pet.plan[0]?.do !== "land") pet.plan = [];
 }
 
-/** Nearer than this, from middle to middle, two of them look like one with two heads. */
-const TOO_CLOSE = 24;
-/** They may well walk past each other. */
-const CROWDED_AFTER = 1;
-
-/** Two that came to rest in the same place: one that has nothing better to do goes somewhere else. */
-function makeRoom(one: Pet, other: Pet, bond: Bond, world: World): void {
-  const isCrowded = surfaceOf(one, world) === surfaceOf(other, world) && Math.abs(one.x - other.x) < TOO_CLOSE && Math.abs(one.vx) + Math.abs(other.vx) < 10;
-  bond.crowded = isCrowded ? bond.crowded + LOOKS_EVERY : 0;
-  if (bond.crowded < CROWDED_AFTER) return;
-  // Nobody is woken for it.
-  const goes = [one, other].find((pet) => isReady(pet) && pet.plan[0]!.eyes !== 0);
-  if (!goes) return;
-  const stays = goes === one ? other : one;
-  const { from, to } = stageOf(goes, world);
-  const way = goes.x >= stays.x ? 1 : -1;
-  const x = [stays.x + STEPS_ASIDE * way, stays.x - STEPS_ASIDE * way].find((place) => place >= from && place <= to);
-  if (x === undefined) return;
-  bond.crowded = 0;
-  setPlan(goes, [{ do: "go", x }]);
-}
-const STEPS_ASIDE = 48;
-
 /** From one to the next, in cm, when they follow your pointer. */
 const IN_LINE = 36;
 
@@ -399,6 +391,7 @@ function walkInLine(company: Company): void {
     const ahead = company.pets[i]!;
     const [dx, dz] = [pet.point.x - ahead.x, pet.point.z - ahead.z];
     const far = Math.hypot(dx, dz) || 1;
-    if (far > IN_LINE) movePoint(pet, { x: ahead.x + (dx / far) * IN_LINE, z: ahead.z + (dz / far) * IN_LINE });
+    const gap = (IN_LINE * (pet.size + ahead.size)) / 2;
+    if (far > gap) movePoint(pet, { x: ahead.x + (dx / far) * gap, z: ahead.z + (dz / far) * gap });
   });
 }
