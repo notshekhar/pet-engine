@@ -90,7 +90,7 @@ const SINGS: Record<Family, readonly string[]> = {
   elephant: ["toooot", "PRAAAH", "toot-toot"],
 };
 const SINGS_ITSELF: Partial<Record<PetKind, readonly string[]>> = {
-  cow: ["moooooo", "muuuh", "moo-moo"], sheep: ["baaaaa", "meeeh", "baa-baa"], zebra: ["kwa-haaa", "kwa-kwa-kwa"], giraffe: ["hummmm", "hmmm-hmm"],
+  cow: ["moooooo", "muuuh", "moo-moo"], sheep: ["baaaaa", "meeeh", "baa-baa"], zebra: ["kwa-haaa", "kwa-kwa-kwa"], giraffe: ["hummmm", "hmmm-hmm"], capybara: ["wheeeeek", "prrr-rrrp"], koala: ["grrroonk", "grrr-grrr"],
 };
 /** One line is so many beats long, and in the last one it breathes. Without a beat to go by they are long ones. */
 const LINE = { lively: 4, calm: 2 } as const;

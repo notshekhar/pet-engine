@@ -1,8 +1,9 @@
 /** The little scenes pets play together. Who plays which, and when, is company.ts. */
 import { bodyOf } from "./animals";
 import { doesEver } from "./doings";
-import { familyOf, isCat } from "./families";
+import { familyOf, isCat, isEverybodysFriend } from "./families";
 import { natureOf } from "./nature";
+import { PERCH } from "./perch";
 import type { Pet, Plan } from "./pet";
 import { apart } from "./together";
 import { clamp } from "./vectors";
@@ -30,6 +31,8 @@ export interface PairScene extends Scene {
   readonly weight: (one: Pet, other: Pet) => number;
   /** This much room it takes behind the other one, in cm. */
   readonly beyond?: number;
+  /** The first one gets on the back of the second (perch.ts). */
+  readonly climbs?: boolean;
 }
 
 /** One for all who are there. */
@@ -38,7 +41,7 @@ export interface GroupScene extends Scene {
   readonly each: number;
 }
 
-const areFamily = (one: Pet, other: Pet): boolean => familyOf(one) === familyOf(other) || (isCat(one) && isCat(other));
+const areFamily = (one: Pet, other: Pet): boolean => isEverybodysFriend(one) || isEverybodysFriend(other) || familyOf(one) === familyOf(other) || (isCat(one) && isCat(other));
 /** Whoever jumps for fun at all, over anybody whose head is not up in the trees. */
 const canLeapOver = (one: Pet, other: Pet): boolean => doesEver(one, "jump") && other.kind !== "giraffe";
 const isCatAndMouse = (one: Pet, other: Pet): boolean => isCat(one) && other.kind === "rat";
@@ -84,6 +87,7 @@ const SPAT: PairScene = {
 export const SCENES: readonly PairScene[] = [
   { ...HELLO, weight: () => 1.2 },
   SPAT,
+  PERCH,
   { name: "tag", weight: (one, other) => (isCatAndMouse(other, one) ? 8 : 2.6) * isLively(one, other), parts: [goTo(8, "trot"), () => [[{ do: "tag" }], wait], run(1), run(0)] },
   { name: "leapfrog", weight: (one, other) => (canLeapOver(one, other) ? 1.5 * isLively(one, other) : 0), beyond: 50, parts: [goTo(10), leap] },
   { name: "wash", weight: (one, other) => (areFamily(one, other) ? 1.2 * likes(one, "groom") : 0), parts: [goTo(0), () => [[{ do: "lickFriend" }], [{ do: "holdOut" }]]] },

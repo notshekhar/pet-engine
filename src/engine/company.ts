@@ -9,6 +9,7 @@ import { type Cage, lower, newCage, release, roomOfWool, roomWith, stepCage } fr
 import { type Crowding, goOwnWay, makeRoom } from "./crowding";
 import { isItself, setPlan } from "./ideas";
 import { type Mate, type Pet, chance, pickBetween } from "./pet";
+import { isOnBack, withBack } from "./perch";
 import { roomOfPet, roomRoundWool } from "./pens";
 import { movePoint } from "./pointer";
 import { canVisit } from "./places";
@@ -115,8 +116,15 @@ export function stepCompany(company: Company, outside: World): void {
     company.alarm = null;
     if (pets.length > 1) walkInLine(company);
   } else if (!isCatching(company.cage) && !beSurprised(company, world) && !beAlarmed(company, world) && !beScared(company, world) && pets.length > 1) liveTogether(company, world);
-  for (const pet of pets) stepPet(pet, roomOfPet(pet, world), roomRoundWool(pet, roomOfWool(pet, company.cage, outside)));
+  for (const pet of pets) stepPet(pet, roomFor(company, pet, roomOfPet(pet, world)), roomRoundWool(pet, roomOfWool(pet, company.cage, outside)));
   company.t += STEP;
+}
+
+/** Whom this one is about to climb on, or sits on already. */
+const isClimber = ({ cast, scene }: Meeting, pet: Pet): boolean => "climbs" in scene && scene.climbs === true && cast[0] === pet;
+function roomFor({ meetings }: Company, pet: Pet, room: World): World {
+  const climb = meetings.find((meeting) => isClimber(meeting, pet));
+  return climb ? withBack(room, climb.cast[1]!) : room;
 }
 
 /** While it comes down for them there is nothing else. */
@@ -321,7 +329,11 @@ function hasRoom(one: Pet, other: Pet, { beyond = 0 }: PairScene, world: World):
 
 const mateOf = (pet: Pet): Mate => ({ kind: pet.kind, x: pet.x, vx: pet.vx, reach: bodyOf(pet).reach, head: pet.joints[HEAD]! });
 
-const mateIn = (cast: Cast, i: number): Mate => mateOf(cast[i ? i - 1 : 1]!);
+const mateIn = (meeting: Meeting, i: number): Mate => {
+  const { cast } = meeting;
+  const [pet, other] = [cast[i]!, cast[i ? i - 1 : 1]!];
+  return { ...mateOf(other), ...(isClimber(meeting, pet) && isOnBack(pet, other) && { isBelow: true }) };
+};
 
 /** False when there is no next one. */
 function beginNextPart(meeting: Meeting, world: World): boolean {
@@ -332,7 +344,7 @@ function beginNextPart(meeting: Meeting, world: World): boolean {
   cast.forEach((pet, i) => {
     const plan = part[i];
     if (!plan) return;
-    pet.mate = mateIn(cast, i);
+    pet.mate = mateIn(meeting, i);
     setPlan(pet, plan);
   });
   return true;
@@ -353,7 +365,7 @@ function goOn(company: Company, meeting: Meeting, world: World): boolean {
     return false;
   }
   cast.forEach((pet, i) => {
-    if (pet.mate) pet.mate = mateIn(cast, i);
+    if (pet.mate) pet.mate = mateIn(meeting, i);
   });
   return true;
 }
@@ -368,8 +380,9 @@ function partWays(company: Company, cast: Cast): void {
 }
 
 /** You took one of them, one fell off, or something matters more. */
-function isDisturbed({ pets }: Company, { cast, t }: Meeting): boolean {
-  const standing = cast.filter(({ inAir }) => !inAir);
+function isDisturbed({ pets }: Company, meeting: Meeting): boolean {
+  const { cast, t } = meeting;
+  const standing = cast.filter((pet) => !pet.inAir && !(isClimber(meeting, pet) && isOnBack(pet, cast[1]!)));
   const areApart = standing.some(({ floor }) => Math.abs(floor - standing[0]!.floor) > 1);
   return areApart || t > LONGEST_PART || cast.some((pet) => !pets.includes(pet) || !isItself(pet) || pet.news !== null || pet.mood === "calling" || pet.plan[0]?.do === "land");
 }

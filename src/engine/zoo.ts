@@ -1,10 +1,10 @@
-/** The animals nobody has at home: from the savanna, the farm, the jungle and the bins. */
+/** The animals nobody has at home: from the savanna, the farm, the jungle, the river, the gum trees and the bins. */
 import type { Animal } from "./animals";
 import { type Build, type BuildChanges, CAT, DOG, bodyWith } from "./bodies";
-import { type Coat, DARK, EXTRA, LID, LIGHT, type Mark, muzzle } from "./coats";
+import { BIB, type Coat, DARK, EXTRA, LID, LIGHT, type Mark, muzzle } from "./coats";
 import { type Vec, during } from "./vectors";
 
-export type ZooKind = "lion" | "tiger" | "panther" | "wolf" | "giraffe" | "zebra" | "horse" | "elephant" | "cow" | "pig" | "sheep" | "panda" | "raccoon" | "rat";
+export type ZooKind = "lion" | "tiger" | "panther" | "wolf" | "giraffe" | "zebra" | "horse" | "elephant" | "cow" | "pig" | "sheep" | "panda" | "raccoon" | "rat" | "capybara" | "koala";
 
 /** Hoofed: thin legs that end in something small and hard, a long soft face, and eyes that look to the sides. */
 const HOOFED: Build = {
@@ -124,5 +124,17 @@ export const ZOO: readonly Animal[] = [
     id: "rat", name: "Rat", size: 0.7,
     body: bodyWith(CAT, { stride: "scurry", spine: 8.8, thigh: 2.2, shin: 2.1, foot: 1.1, paw: 1.15, thickLegs: 0.68, girth: 0.82, ruff: 0.8, neck: 0.8, skull: 4.5, cheeks: 0.85, voice: "squeak", eye: { wide: 1.2, tall: 1.4, slit: false, apart: 0.6, down: -0.1 }, ear: { base: [-0.3, 3.1, 3.1], tip: [-0.6, 2.2, 1.2], wide: 2.2, narrow: 2, blend: 0.5 }, snout: { from: [2.4, -1.4], to: [6, -2.2], wide: 2.3, narrow: 0.95 }, tail: { bone: 1.6, size: [0.85, 0.65, 0.5, 0.35], fluffs: 0 } }),
     coat: { base: "#9a939b", dark: "#eba9ac", light: "#e4dfe0", crease: "#625c65", eye: "#1c1518", glow: "#5b4650", rim: "#100b0d", lid: "#2a2328", nose: "#e58d96", snout: -0.3, ears: 0.85, paws: 1, tail: () => 1 },
+  },
+  {
+    // A barrel with a brick for a head. Eyes, ears and nose sit high up: the rest of it is under water.
+    id: "capybara", name: "Capybara", size: 1.3,
+    body: bodyWith(CAT, { stride: "plod", spine: 12.6, girth: 1.32, ruff: 1.25, thigh: 3.2, shin: 3, foot: 1.4, thickLegs: 0.92, paw: 1.65, skull: 5.5, cheeks: 0.95, voice: "wheek", eye: { wide: 1.2, tall: 1.3, slit: false, apart: 0.8, down: -0.2 }, ear: { base: [-1.5, 3.9, 3], tip: [-0.7, 1.7, 0.8], wide: 1.5, narrow: 1.15, blend: 0.6 }, snout: { from: [3, -1.3], to: [7.4, -2.5], wide: 3.5, narrow: 3.3 }, tail: { bone: 0.12, size: [1.7, 1.7, 1.5], shape: [-0.4, -0.4, 0], keeps: 1, fluffs: 0 } }),
+    coat: { base: "#a8733f", dark: "#5a3a24", light: "#cfa06a", crease: "#74491f", eye: "#2a1810", glow: "#7d543a", rim: "#160c07", lid: LID, nose: "#2a1a13", nostrils: "#2a1a13", snout: 0.22, ears: 0.55, legs: 0.2, paws: 0.7, onHead: [{ from: [9.4, -2.6, -1.3], to: [9.4, -2.6, 1.3], wide: 2.6, soft: 0.6 }], onBody: [{ from: [0.05, -4.4, 0], to: [0.95, -4.4, 0], wide: 2.6, ink: LIGHT, soft: 0.8 }] },
+  },
+  {
+    id: "koala", name: "Koala", size: 0.95,
+    body: bodyWith(CAT, { stride: "bear", spine: 9.6, girth: 1.24, ruff: 1.2, thigh: 3.1, shin: 3, thickLegs: 1.14, paw: 1.95, skull: 6.5, cheeks: 1.4, voice: "grrk", eye: { wide: 1.15, tall: 1.3, slit: false, apart: 0.56, down: 0.02 }, ear: { base: [-0.5, 2.7, 5.3], tip: [-0.2, 2, 2.5], wide: 3.2, narrow: 3, blend: 0.6 }, snout: { from: [4, -1.8], to: [4.9, -2.1], wide: 2.7, narrow: 2.4 }, tail: { bone: 0.1, size: [1.7, 1.7, 1.5], shape: [-0.3, 0, 0], keeps: 1, fluffs: 0 } }),
+    // Its nose is most of its face.
+    coat: { base: "#9aa0a8", dark: "#2b282c", light: "#f4f1ec", crease: "#666c76", eye: "#4a2d1c", glow: "#9c6b48", rim: "#120e0d", lid: "#d9d6d2", nose: "#1f1b1e", snout: -0.35, ears: -0.45, paws: 0.35, onHead: [{ from: [6.4, 0.9, 0], to: [7.3, -2.1, 0], wide: 1.25, narrow: 1.65, soft: 0.1 }, { from: [4.6, -4.6, -1.4], to: [4.6, -4.6, 1.4], wide: 1.9, ink: LIGHT, soft: 0.4 }], onBody: [BIB] },
   },
 ];

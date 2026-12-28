@@ -93,6 +93,55 @@ export const CALLS = {
     mouth: [{ at: 1062, wide: 900, loud: 1 }, { at: 4910, wide: 2507, loud: 0.71 }],
   },
   crunch: { lasts: 0.09, pitch: 90, loud: HIT, bright: 600, uneven: 0.12, breath: 0.96, rough: { hz: 90, deep: 0.7 }, mouth: puffs(900, 2400) },
+
+  /** The capybara's. A whistle that goes up at the end, like a question. */
+  whistle: {
+    lasts: 0.34, pitch: [[0, 690], [0.35, 780], [0.8, 1290], [1, 1210]], loud: [[0, 0], [0.2, 0.7], [0.65, 1], [1, 0]], bright: 2300, uneven: 0.03, breath: 0.08, shakes: { hz: 9, by: 0.012 },
+    mouth: [{ at: [[0, 760], [0.8, 1350], [1, 1250]], wide: 420, loud: 1 }, { at: 2500, wide: 500, loud: 0.3 }],
+  },
+  /** Content: little clicks far down in its throat, so quick that they are nearly a purr. */
+  cluck: {
+    lasts: 0.95, pitch: [[0, 205], [0.4, 262], [0.75, 236], [1, 290]], loud: [[0, 0], [0.15, 0.8], [0.5, 1], [0.8, 0.75], [1, 0]], bright: 950, uneven: 0.08, breath: 0.12, rough: { hz: 15, deep: 0.94 },
+    mouth: [{ at: 470, wide: 170, loud: 1 }, { at: 1150, wide: 260, loud: 0.45 }],
+  },
+  /** A bark with a pillow on it. */
+  boof: {
+    lasts: 0.17, pitch: [[0, 250], [0.25, 400], [1, 215]], loud: [[0, 0.1], [0.12, 1], [0.5, 0.55], [1, 0]], bright: 1200, uneven: 0.1, breath: 0.3,
+    mouth: [{ at: [[0, 380], [0.3, 760], [1, 360]], wide: 210, loud: 1 }, { at: 1500, wide: 380, loud: 0.3 }],
+  },
+  /** The water is just right. */
+  sigh: {
+    lasts: 1.1, pitch: [[0, 390], [0.2, 470], [1, 265]], loud: [[0, 0], [0.2, 1], [0.6, 0.5], [1, 0]], bright: 900, uneven: 0.04, breath: [[0, 0.15], [0.4, 0.3], [1, 0.85]],
+    mouth: [{ at: [[0, 520], [0.25, 860], [1, 480]], wide: 230, loud: 1 }, { at: 1500, wide: 320, loud: 0.3 }],
+  },
+
+  /** The koala's. Small and round, up and down again. */
+  coo: {
+    lasts: 0.62, pitch: [[0, 430], [0.35, 610], [0.7, 560], [1, 400]], loud: swells(0.4), bright: 950, uneven: 0.03, breath: 0.1, shakes: { hz: 5.5, by: 0.02 },
+    mouth: [{ at: [[0, 440], [0.4, 640], [1, 420]], wide: 240, loud: 1 }, { at: 1400, wide: 320, loud: 0.22 }],
+  },
+  /** A grunt, and a squeak at the end of it that it did not plan. */
+  grunt: {
+    lasts: 0.42, pitch: [[0, 185], [0.5, 215], [0.68, 460], [1, 560]], loud: [[0, 0], [0.12, 0.9], [0.45, 1], [0.7, 0.6], [1, 0]], bright: 1500, uneven: 0.14, breath: 0.14, rough: { hz: 26, deep: [[0, 0.8], [0.5, 0.7], [0.68, 0.1], [1, 0]] },
+    mouth: [{ at: [[0, 420], [0.6, 560], [1, 760]], wide: 200, loud: 1 }, { at: 1700, wide: 360, loud: 0.35 }],
+  },
+  /** What a baby koala calls its mother with. */
+  peep: {
+    lasts: 0.2, pitch: [[0, 880], [0.4, 1420], [1, 1010]], loud: [[0, 0], [0.2, 1], [0.6, 0.8], [1, 0]], bright: 2800, uneven: 0.04, breath: 0.07,
+    mouth: [{ at: [[0, 950], [0.4, 1500], [1, 1100]], wide: 500, loud: 1 }, { at: 2900, wide: 600, loud: 0.3 }],
+  },
+  /** In with a snore, out with a honk, and once more. Higher than in the woods: this one weighs as much as a cat. */
+  bellow: {
+    lasts: 2.1, pitch: [[0, 210], [0.2, 250], [0.25, 125], [0.5, 105], [0.52, 220], [0.7, 265], [0.75, 130], [1, 95]],
+    loud: [[0, 0], [0.08, 0.5], [0.21, 0.6], [0.25, 0.08], [0.31, 1], [0.44, 0.9], [0.51, 0.05], [0.58, 0.5], [0.71, 0.6], [0.75, 0.08], [0.81, 1], [0.92, 0.7], [1, 0]], bright: 1500, uneven: 0.12,
+    breath: [[0, 0.65], [0.21, 0.6], [0.26, 0.1], [0.5, 0.15], [0.53, 0.65], [0.71, 0.6], [0.76, 0.1], [1, 0.3]], rough: { hz: 24, deep: 0.72 },
+    mouth: [{ at: [[0, 640], [0.22, 700], [0.28, 420], [0.5, 340], [0.53, 660], [0.72, 720], [0.78, 420], [1, 320]], wide: 190, loud: 1 }, { at: 1250, wide: 300, loud: 0.4 }],
+  },
+  /** It has found its tree, and is gone. */
+  snore: {
+    lasts: 0.8, pitch: [[0, 120], [1, 150]], loud: [[0, 0], [0.3, 0.7], [0.75, 1], [1, 0]], bright: 700, uneven: 0.15, breath: 0.55, rough: { hz: 21, deep: 0.8 },
+    mouth: [{ at: [[0, 420], [1, 620]], wide: 190, loud: 1 }, { at: 1300, wide: 400, loud: 0.25 }],
+  },
 } as const satisfies Record<string, Call>;
 
 export type CallName = keyof typeof CALLS;
@@ -105,4 +154,7 @@ export const IN_A_ROW: Partial<Record<CallName, { readonly times: number; readon
   squeak: { times: 3, apart: 0.14 },
   sniff: { times: 3, apart: 0.22 },
   crunch: { times: 3, apart: 0.27 },
+  whistle: { times: 2, apart: 0.42 },
+  peep: { times: 2, apart: 0.27 },
+  snore: { times: 2, apart: 1.5 },
 };

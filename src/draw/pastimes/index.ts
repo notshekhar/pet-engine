@@ -9,6 +9,7 @@ import { type Camera, look } from "../camera";
 import type { Parts } from "../sticker";
 import { sticker } from "../sticker";
 import { BOOK, COFFEE, GUITAR, PAINTING, PLANT } from "./indoors";
+import { EUCALYPTUS, HOT_SPRING } from "./leisure";
 import { CAMPFIRE, FISHING, SKATEBOARD, SUNBATHE, TELESCOPE } from "./outdoors";
 
 type Point = readonly [x: number, y: number];
@@ -33,7 +34,7 @@ export interface Drawing {
 
 const DRAWINGS: Record<PastimeName, Drawing> = {
   skateboard: SKATEBOARD, fishing: FISHING, campfire: CAMPFIRE, telescope: TELESCOPE, sunbathe: SUNBATHE,
-  guitar: GUITAR, book: BOOK, plant: PLANT, painting: PAINTING, coffee: COFFEE,
+  guitar: GUITAR, book: BOOK, plant: PLANT, painting: PAINTING, coffee: COFFEE, hotSpring: HOT_SPRING, eucalyptus: EUCALYPTUS,
 };
 
 function momentOf(ink: CanvasRenderingContext2D, pet: Pet, prop: Prop, camera: Camera): Moment {

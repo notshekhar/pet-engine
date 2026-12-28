@@ -26,11 +26,14 @@ const NOT_FOR: Record<Family, readonly IdeaName[]> = {
 /** And what only one of them leaves out. */
 const NOT_FOR_KIND: Partial<Record<PetKind, readonly IdeaName[]>> = {
   rabbit: ["trot", "sing"], wolf: ["hello", "chaseTail"], giraffe: ["trot", "hops", "jump", "pogo"], cow: ["hops", "jump", "pogo"], panda: ["groom", "jump", "hops", "zoomies", "pogo"],
+  capybara: ["hops", "pogo", "peek", "box"], koala: ["hops", "zoomies", "pogo", "tumble", "dig", "box", "trot"],
 };
 
 /** Their hobbies: some take fingers, and some take patience. */
+/** Only for those that have them as their own, below. */
+const OF_THEIR_OWN: readonly PastimeName[] = ["hotSpring", "eucalyptus"];
 const HOBBIES: Record<Family, readonly PastimeName[]> = {
-  cat: PASTIMES,
+  cat: PASTIMES.filter((hobby) => !OF_THEIR_OWN.includes(hobby)),
   bigCat: ["sunbathe", "fishing", "campfire"],
   dog: ["skateboard", "campfire", "sunbathe"],
   fox: ["campfire", "guitar", "telescope", "fishing"],
@@ -41,7 +44,7 @@ const HOBBIES: Record<Family, readonly PastimeName[]> = {
   pig: ["coffee", "sunbathe", "campfire"],
   elephant: ["painting", "plant"],
 };
-const HOBBIES_OF_KIND: Partial<Record<PetKind, readonly PastimeName[]>> = { giraffe: ["telescope", "campfire"], rat: ["book", "coffee", "telescope", "skateboard"] };
+const HOBBIES_OF_KIND: Partial<Record<PetKind, readonly PastimeName[]>> = { giraffe: ["telescope", "campfire"], rat: ["book", "coffee", "telescope", "skateboard"], capybara: ["hotSpring", "sunbathe", "book"], koala: ["eucalyptus", "sunbathe"] };
 
 const isHobby = (idea: string): idea is PastimeName => (PASTIMES as readonly string[]).includes(idea);
 

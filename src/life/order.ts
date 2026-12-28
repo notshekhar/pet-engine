@@ -11,9 +11,12 @@ export interface Thing {
 /** Two that are this much nearer or farther than each other change places, in cm. With less they would do so with every breath. */
 const NEARER = 2;
 
+/** It sits on another one, and is seen in front of it. */
+const ON_TOP = 20;
+
 /** You hold it: it is between you and all the others. */
 const isInHand = ({ what, pet }: Thing): boolean => pet.hold?.what === what;
-const depthOf = (thing: Thing): number => (isInHand(thing) ? Infinity : thing.what === "pet" ? thing.pet.z : thing.pet.wool.z);
+const depthOf = (thing: Thing): number => (isInHand(thing) ? Infinity : thing.what === "pet" ? thing.pet.z + (thing.pet.mate?.isBelow ? ON_TOP : 0) : thing.pet.wool.z);
 /** It has it in its mouth: nobody else can be between the two. */
 const isCarried = ({ what, pet }: Thing): boolean => what === "wool" && pet.hasWool;
 const isThere = ({ what, pet }: Thing): boolean => what === "pet" || pet.wool.is !== null;
