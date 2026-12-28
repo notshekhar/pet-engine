@@ -25,6 +25,14 @@ describe("which words are heard", () => {
     expect(calls("cow", "MOOOO!", "muh?!")).toEqual(["moo", "moo"]);
   });
 
+  test("a capybara and a koala have voices of their own, and nobody else borrows them", () => {
+    const calls = (kind: Pet["kind"], ...words: string[]): (CallName | undefined)[] => words.map((word) => utteranceFor(kind, word)?.call);
+    expect(calls("capybara", "wheek", "prrrp", "wuf!", "aah", "prrr-rrrp")).toEqual(["whistle", "cluck", "boof", "sigh", "cluck"]);
+    expect(calls("koala", "grrk", "GRRROONK!", "mmm", "eek!", "zzz", "munch")).toEqual(["grunt", "bellow", "coo", "peep", "snore", "crunch"]);
+    expect(calls("red-panda", "wheek!")).toEqual(["squeal"]);
+    expect(calls("ginger", "aah", "zzz")).toEqual([undefined, undefined]);
+  });
+
   test("nobody reads words aloud", () => {
     for (const word of ["good day", "boo!", "tag!", "?!", "!", "...", "hmph", "ta-da!", "nope", "really?", "hehe", "thump", "♪", "hit", "maybe later", "3!"]) expect([word, utteranceFor("black", word)]).toEqual([word, null]);
   });
