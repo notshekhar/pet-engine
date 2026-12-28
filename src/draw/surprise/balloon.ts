@@ -1,6 +1,7 @@
 import { type Balloon, POPS_FOR } from "../../engine/surprises/balloon";
 import { type Camera, look } from "../camera";
 import { oval, shapeOf, sticker } from "../sticker";
+import { drawThingFace } from "../thingFace";
 import type { GlassBox } from ".";
 
 const COLORS = [["#ff7d8c", "#d92f4b"], ["#7cc0ff", "#2f79d9"], ["#ffd56b", "#e09a17"], ["#b79bff", "#7146d6"]] as const;
@@ -28,9 +29,10 @@ export function drawBalloon(ink: CanvasRenderingContext2D, balloon: Balloon, cam
   rubber.addColorStop(0, "#ffffff");
   rubber.addColorStop(0.18, light);
   rubber.addColorStop(1, dark);
-  sticker(ink, ({ fill }) => {
+  sticker(ink, ({ fill, detail }) => {
     fill(dark, shapeOf([-1.6, TALL + 2.4], [0, TALL - 0.8], [1.6, TALL + 2.4]));
     fill(rubber, (one) => { one.moveTo(0, TALL); one.bezierCurveTo(-WIDE * 0.8, TALL * 0.6, -WIDE * 1.25, -TALL, 0, -TALL); one.bezierCurveTo(WIDE * 1.25, -TALL, WIDE * 0.8, TALL * 0.6, 0, TALL); });
+    detail(() => drawThingFace(ink, { x: 0.6, y: -2.6, size: 3.3, mood: "happy", t }));
   });
   ink.restore();
 }

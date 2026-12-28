@@ -85,14 +85,17 @@ describe("pets in company", () => {
 
   test("do not all sit in one place, unless they do something together", () => {
     const windows = [{ id: "window:1", from: 60, to: 420, y: 190 }, { id: "window:2", from: 480, to: 850, y: 300 }];
-    const company = dockFor(["black", "corgi", "ginger", "rabbit", "fox"], 11, 65);
     let [looks, heaps] = [0, 0];
-    run(company, { ...desk, surfaces: [...desk.surfaces, ...windows] }, 240, () => {
-      if (company.t < 20) return;
-      looks++;
-      const isHeap = company.pets.some((pet) => company.pets.filter(({ x, floor }) => Math.abs(floor - pet.floor) < 1 && x >= pet.x && x < pet.x + HEAP).length >= 3);
-      if (isHeap) heaps++;
-    });
+    // Any single day can be a sociable one.
+    for (const seed of [11, 12, 13, 14, 15]) {
+      const company = dockFor(["black", "corgi", "ginger", "rabbit", "fox"], seed, 65);
+      run(company, { ...desk, surfaces: [...desk.surfaces, ...windows] }, 100, () => {
+        if (company.t < 20) return;
+        looks++;
+        const isHeap = company.pets.some((pet) => company.pets.filter(({ x, floor }) => Math.abs(floor - pet.floor) < 1 && x >= pet.x && x < pet.x + HEAP).length >= 3);
+        if (isHeap) heaps++;
+      });
+    }
     expect(heaps / looks).toBeLessThan(0.5);
   });
 

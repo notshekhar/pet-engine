@@ -1,10 +1,12 @@
 /** Being picked up, swung about, let go and thrown. */
 import { facing, wayOf } from "./expressions";
 import { fall, hangLoose, letFall } from "./loose";
+import { speedOf } from "./momentum";
 import type { Hold, Pet } from "./pet";
+import { withinScreens } from "./screens";
 import { NECK, STEP } from "./skeleton";
 import type { World } from "./surfaces";
-import { type Vec, add, between, clamp, during, minus, mix, scaled } from "./vectors";
+import { type Vec, add, clamp, during, minus, mix, scaled } from "./vectors";
 
 /** The hand is a spring after the pointer, and stays in the room. How fast it throws is read from the pointer itself. */
 const HAND_REMEMBERS = 0.045;
@@ -15,7 +17,8 @@ export function moveHand(pet: Pet, world: World): void {
   hold.t += STEP;
   // It lifts softly, and then stays right under the pointer.
   const quick = mix(16, 75, during(hold.t, 0, 0.35));
-  const [x, y] = [clamp(hold.to.x, world.left + 8, world.right - 8), clamp(hold.to.y, pet.floor + 6, world.top - 20)];
+  const { left, right, top } = withinScreens(world, hold.to.x, hold.to.y);
+  const [x, y] = [clamp(hold.to.x, left + 8, right - 8), clamp(hold.to.y, pet.floor + 6, top - 20)];
   hold.lag.x += ((hold.to.x - hold.lag.x) * STEP) / HAND_REMEMBERS;
   hold.lag.y += ((hold.to.y - hold.lag.y) * STEP) / HAND_REMEMBERS;
   hold.vx += ((x - hold.x) * quick ** 2 - hold.vx * 2 * quick) * STEP;
@@ -55,8 +58,9 @@ export function letGo(pet: Pet, world: World): void {
 function throwPet(pet: Pet, speed: { vx: number; vy: number }, world: World): void {
   if (!pet.loose) return;
   const hand: Vec = [speed.vx, speed.vy, 0];
-  // The whole pet gets the speed of the hand, and keeps half of its own swing.
-  pet.before = pet.joints.map((joint, i) => add(joint, between(minus(joint, pet.before[i]!), scaled(hand, STEP), 0.5), -1));
+  // The whole pet gets the speed of the hand, however far it trailed behind, and keeps half of its own swing.
+  const own = speedOf(pet);
+  pet.before = pet.joints.map((joint, i) => add(add(joint, minus(minus(joint, pet.before[i]!), scaled(own, STEP)), -0.5), hand, -STEP));
   letFall(pet);
   if (Math.abs(speed.vx) > 60) pet.yawGoal = facing(speed.vx, 0.3);
   // Your hand went in front of everything. From here on it can land on what is under it.

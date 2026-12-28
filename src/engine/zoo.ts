@@ -1,10 +1,10 @@
 /** The animals nobody has at home: from the savanna, the farm, the jungle and the bins. */
 import type { Animal } from "./animals";
 import { type Build, type BuildChanges, CAT, DOG, bodyWith } from "./bodies";
-import { type Coat, DARK, EXTRA, LID, LIGHT, type Mark, muzzle } from "./coats";
+import { BIB, type Coat, DARK, EXTRA, LID, LIGHT, type Mark, muzzle } from "./coats";
 import { type Vec, during } from "./vectors";
 
-export type ZooKind = "lion" | "tiger" | "panther" | "wolf" | "giraffe" | "zebra" | "horse" | "elephant" | "cow" | "pig" | "sheep" | "panda" | "raccoon" | "rat";
+export type ZooKind = "lion" | "tiger" | "panther" | "wolf" | "giraffe" | "zebra" | "horse" | "elephant" | "cow" | "pig" | "sheep" | "panda" | "raccoon" | "rat" | "koala" | "capybara" | "tortoise" | "gecko" | "strider" | "crestfox" | "thala-lizard" | "thala-glider" | "oren-elder" | "quiet";
 
 /** Hoofed: thin legs that end in something small and hard, a long soft face, and eyes that look to the sides. */
 const HOOFED: Build = {
@@ -17,6 +17,8 @@ const hoofed = (changes: BuildChanges): Animal["body"] => bodyWith(HOOFED, chang
 
 /** Thin, with a tuft at the end. It leaves the rump to the back, and hangs down clear of the legs. */
 const TUFTED: BuildChanges["tail"] = { bone: 1.35, size: [1.2, 0.75, 0.6, 0.6, 0.65, 1.35, 1.3, 0.5], shape: [0.3, -1.05, -1.6], keeps: 1, fluffs: 0, hangs: [0.9, 1, -0.4] };
+/** Hardly any: more of a button. */
+const STUB: BuildChanges["tail"] = { bone: 0.18, size: [1.9, 2, 1.8], shape: [-0.2, 0, 0], keeps: 1, fluffs: 0 };
 const tuft = (i: number): number => during(i, 6, 7);
 /** Hair from the root to the tip. */
 const FLOWING: BuildChanges["tail"] = { bone: 1.35, size: [1.2, 2, 2.2, 1.9, 0.9], shape: [0.25, -1.05, -1.55], keeps: 1, fluffs: 0, hangs: [0.9, -0.1, -0.9] };
@@ -27,6 +29,26 @@ const BIG_CAT: BuildChanges = { stride: "prowl", spine: 13, thigh: 4.4, shin: 4.
 const stripe = (part: number, wide: number, down = -1.5): Mark => ({ from: [part, 4.6, 0.6], to: [part + 0.03, down, 4.4], wide, narrow: wide * 0.4, both: true });
 /** A patch on the side. */
 const patch = (from: Vec, to: Vec, wide: number, narrow = wide): Mark => ({ from, to, wide, narrow, both: true });
+
+/** Low, on short legs, with no ears that anybody could see. */
+const REPTILE: BuildChanges = {
+  steepest: 0.4, neckLeans: -1, ear: { base: [0, 2, 1.4], tip: [0, 0.2, 0.1], wide: 0.4, narrow: 0.4, blend: 0.4 },
+};
+
+/** What is inside its ear: thin, so it shows from wherever its face does. */
+const innerEar = (at: Vec, wide: number, ink: NonNullable<Mark["ink"]>): Mark => ({ from: at, to: at, wide, ink, both: true, soft: 0.35, isAlways: true });
+
+const spots = (at: readonly Vec[], wide: number): Mark[] => at.map((spot) => ({ from: spot, to: spot, wide, soft: 0.1 }));
+/** Blotches on a disc: how far round it, how far out, and how large. No two are alike. */
+const blotches = (all: readonly (readonly [round: number, out: number, wide: number])[]): Mark[] => all.map(([round, out, wide]) => {
+  const at = (turn: number, far: number): Vec => [Math.cos(turn) * far * Math.cos(0.5), 0.9 - Math.cos(turn) * far * Math.sin(0.5), Math.sin(turn) * far];
+  return { from: at(round, out), to: at(round + 0.2, out + wide * 0.8), wide, narrow: wide * 0.6, soft: 0.15, isAlways: true };
+});
+/** The plates of a shell: light in their middle, three along the top and two rows down each side. */
+const scutes = (): Mark[] => [
+  ...[-0.12, 0.5, 1.12].map((part): Mark => ({ from: [part, 7.6 - Math.abs(part - 0.5) * 2, 0], to: [part, 7.6 - Math.abs(part - 0.5) * 2, 0], wide: 1.7, ink: LIGHT, soft: 0.5 })),
+  ...[-0.16, 0.28, 0.72, 1.16].map((part): Mark => ({ from: [part, 3.4, 5.2], to: [part, 2.2, 5.8], wide: 1.5, narrow: 1.3, ink: LIGHT, both: true, soft: 0.5 })),
+];
 
 /** What hoofed ones have in common to look at. */
 const HOOVES: Pick<Coat, "eye" | "glow" | "rim" | "lid" | "nose" | "paws"> = { eye: "#3b2417", glow: "#8a5d3f", rim: "#1f120b", lid: LID, nose: "#2a1c18", paws: 1 };
@@ -112,7 +134,7 @@ export const ZOO: readonly Animal[] = [
   },
   {
     id: "panda", name: "Panda", size: 1.4,
-    body: bodyWith(CAT, { stride: "bear", spine: 11.6, girth: 1.34, ruff: 1.3, thigh: 3.3, shin: 3.2, thickLegs: 1.35, paw: 2.2, skull: 6.6, cheeks: 1.6, voice: "mm?", eye: { wide: 1.25, tall: 1.4, slit: false, apart: 0.5, down: 0.12 }, ear: { base: [-0.6, 4.4, 4.5], tip: [0, 1.5, 0.6], wide: 2.3, narrow: 2.1, blend: 0.6 }, snout: { from: [4, -2], to: [5, -2.3], wide: 2.7, narrow: 2.3 }, tail: { bone: 0.18, size: [1.9, 2, 1.8], shape: [-0.2, 0, 0], keeps: 1, fluffs: 0 } }),
+    body: bodyWith(CAT, { stride: "bear", spine: 11.6, girth: 1.34, ruff: 1.3, thigh: 3.3, shin: 3.2, thickLegs: 1.35, paw: 2.2, skull: 6.6, cheeks: 1.6, voice: "mm?", eye: { wide: 1.25, tall: 1.4, slit: false, apart: 0.5, down: 0.12 }, ear: { base: [-0.6, 4.4, 4.5], tip: [0, 1.5, 0.6], wide: 2.3, narrow: 2.1, blend: 0.6 }, snout: { from: [4, -2], to: [5, -2.3], wide: 2.7, narrow: 2.3 }, tail: STUB }),
     coat: { base: "#fbf8f1", dark: "#211e21", light: "#ffffff", crease: "#a8a099", eye: "#3b2417", glow: "#94694a", rim: "#0d0b0c", lid: "#f4efe6", nose: "#191617", snout: -0.6, ears: 1, legs: 1, paws: 1, arms: 1, onHead: [{ from: [4.9, 0.4, 2.7], to: [3.9, -1.8, 4], wide: 2.2, narrow: 1.7, both: true }], onBody: [{ from: [0.9, 5, 0], to: [0.92, -4, 0], wide: 2.7, ink: DARK }, { from: [0.88, 3.6, 3.6], to: [0.9, -3, 4.2], wide: 2.6, both: true }] },
   },
   {
@@ -124,5 +146,86 @@ export const ZOO: readonly Animal[] = [
     id: "rat", name: "Rat", size: 0.7,
     body: bodyWith(CAT, { stride: "scurry", spine: 8.8, thigh: 2.2, shin: 2.1, foot: 1.1, paw: 1.15, thickLegs: 0.68, girth: 0.82, ruff: 0.8, neck: 0.8, skull: 4.5, cheeks: 0.85, voice: "squeak", eye: { wide: 1.2, tall: 1.4, slit: false, apart: 0.6, down: -0.1 }, ear: { base: [-0.3, 3.1, 3.1], tip: [-0.6, 2.2, 1.2], wide: 2.2, narrow: 2, blend: 0.5 }, snout: { from: [2.4, -1.4], to: [6, -2.2], wide: 2.3, narrow: 0.95 }, tail: { bone: 1.6, size: [0.85, 0.65, 0.5, 0.35], fluffs: 0 } }),
     coat: { base: "#9a939b", dark: "#eba9ac", light: "#e4dfe0", crease: "#625c65", eye: "#1c1518", glow: "#5b4650", rim: "#100b0d", lid: "#2a2328", nose: "#e58d96", snout: -0.3, ears: 0.85, paws: 1, tail: () => 1 },
+  },
+  {
+    id: "koala", name: "Koala", size: 1.05,
+    // Its snout is all nose.
+    body: bodyWith(CAT, { stride: "bear", spine: 10.2, girth: 1.22, ruff: 1.2, thigh: 3.2, shin: 3.1, thickLegs: 1.18, paw: 2, skull: 6.5, cheeks: 1.35, voice: "gronk", eye: { wide: 1.15, tall: 1.3, slit: false, apart: 0.56, down: -0.02 }, ear: { base: [-0.4, 2.9, 5.6], tip: [-0.2, 1.5, 2], wide: 3.2, narrow: 3.4, blend: 0.4 }, snout: { from: [5.7, 0.7], to: [6.3, -1.7], wide: 1.25, narrow: 1.75 }, tail: STUB }),
+    coat: { base: "#a3a9b3", dark: "#29262d", light: "#f4f2ee", extra: "#e3c3c4", crease: "#666c78", eye: "#6b4423", glow: "#b98552", rim: "#17120f", lid: "#d5d8de", nose: "#29262d", snout: 1, paws: 0.45, onHead: [innerEar([0.7, 4.1, 7], 2, LIGHT), innerEar([1.5, 4, 7.1], 1.05, EXTRA), muzzle(4.6, 4.2, 2.3), { from: [6.9, 0.9, 0], to: [7.3, -1.7, 0], wide: 1.25, narrow: 1.85 }], onBody: [BIB] },
+  },
+  {
+    id: "capybara", name: "Capybara", size: 1.3,
+    body: bodyWith(CAT, { stride: "plod", steepest: 0.5, spine: 12.2, girth: 1.36, ruff: 1.32, thigh: 3.2, shin: 2.9, thickLegs: 0.98, paw: 1.75, skull: 5.5, cheeks: 1, voice: "wheep", eye: { wide: 1.4, tall: 1.35, slit: false, apart: 0.84, down: -0.44 }, ear: { base: [-1.5, 3.9, 3.2], tip: [-0.3, 1.5, 0.5], wide: 1.35, narrow: 1.15, blend: 0.5 }, snout: { from: [3, -1.2], to: [7, -2.2], wide: 3.5, narrow: 3.1 }, tail: STUB }),
+    coat: { base: "#b27c4c", dark: "#573a28", crease: "#7b5130", eye: "#2c1a12", glow: "#6f4a33", rim: "#170d09", lid: "#5b3b27", nose: "#3a2419", nostrils: "#2e1b13", snout: 0.35, ears: 0.55, paws: 0.7, onHead: [{ from: [9, -2.1, -0.9], to: [9, -2.1, 0.9], wide: 2.6, soft: 0.3 }] },
+  },
+  {
+    id: "tortoise", name: "Tortoise", size: 0.95,
+    body: bodyWith(CAT, { ...REPTILE, stride: "creep", neckLeans: -1.8, spine: 8.4, girth: 1.06, ruff: 0.62, neck: 0.42, thigh: 2.5, shin: 2.3, foot: 1.1, thickLegs: 0.86, paw: 1.75, skull: 3.5, cheeks: 0.8, voice: "hff", shell: { hides: true, dome: 6.3, high: 1.7, rim: 1.1 }, eye: { wide: 1.05, tall: 1.2, slit: false, apart: 0.62, down: -0.1 }, snout: { from: [1.9, -0.8], to: [3.3, -1.2], wide: 2, narrow: 1.4 }, tail: { bone: 0.32, size: [1.3, 0.9, 0.4], shape: [-0.5, -0.4, -0.3], keeps: 1, fluffs: 0 } }),
+    coat: { base: "#a8ab6e", dark: "#5d4a30", light: "#d9b86c", extra: "#7a6340", crease: "#6d6d41", eye: "#2a1d12", glow: "#6e5a38", rim: "#15100a", lid: "#7d7f4c", nose: "#4a4a2c", nostrils: "#4a4a2c", snout: 0, onHead: [{ from: [1, 3.3, 0], to: [-1, 3.4, 0], wide: 1.6, narrow: 1.8, ink: EXTRA, soft: 0.5 }], onBody: scutes() },
+  },
+  {
+    id: "gecko", name: "Gecko", size: 0.9,
+    body: bodyWith(CAT, { ...REPTILE, stride: "dart", limbs: "sprawled", spine: 10.4, girth: 0.6, ruff: 0.6, neck: 0.42, thigh: 3.6, shin: 3.5, foot: 0.8, thickLegs: 0.52, paw: 1.5, skull: 3.7, cheeks: 1.2, voice: "chik", eye: { wide: 1.6, tall: 1.75, slit: true, apart: 0.7, down: -0.24 }, snout: { from: [2.2, -0.9], to: [4.6, -1.3], wide: 2.7, narrow: 1.7 }, tail: { bone: 1.45, size: [1.5, 2.3, 2.2, 1.4, 0.45], shape: [-0.3, 0, 0.2], keeps: 1, fluffs: 0 } }),
+    coat: { base: "#f0c24b", dark: "#5a3a22", light: "#fff3d2", crease: "#b58425", eye: "#d8862c", glow: "#ffd58a", rim: "#2a180c", lid: "#f7dd92", nose: "#a56f2a", nostrils: "#8d5c22", snout: -0.35, paws: -0.4, tail: (i) => (i % 4 > 2 ? 0.85 : -0.2), onHead: spots([[-0.6, 3.6, 0], [1, 3.4, 1.8], [1, 3.4, -1.8], [-1.6, 2, 3], [-1.6, 2, -3]], 0.62), onBody: spots([[0.02, 3.6, 1], [0.2, 2.6, 2.8], [0.36, 3.8, 0.6], [0.52, 2.4, 3], [0.7, 3.7, 1.2], [0.88, 2.5, 2.8]], 0.8).map((mark) => ({ ...mark, both: true })) },
+  },
+  {
+    id: "strider", name: "Strider", size: 2.1,
+    // It has never seen anybody. It listens with all of its face, and feels its way with its tail.
+    body: hoofed({ steepest: 0.3, stride: "giraffe", spine: 7.4, thigh: 9.4, shin: 6.6, foot: 1.7, fore: { thigh: 10.2, shin: 7 }, thickLegs: 0.5, paw: 0.9, girth: 0.6, ruff: 0.42, neck: 1.02, neckLeans: 0.6, skull: 3, voice: "hooom", disc: { wide: 7.4, thick: 1.05, tilt: 0.5 }, snout: { from: [1, 0], to: [2, 0], wide: 1, narrow: 1 }, ear: { base: [0, 3, 2], tip: [0, 0.4, 0.2], wide: 0.4, narrow: 0.4 }, tail: { bone: 1.75, size: [0.8, 0.6, 0.5, 0.45, 0.4], shape: [-1.45, -1.55, -1.3], keeps: 1, fluffs: 0, root: [6, -5], hangs: [-1.2, -0.9, -0.8] } }),
+    coat: {
+      ...HOOVES, base: "#ebe3df", dark: "#8d2b3c", light: "#b9c3e2", extra: "#b93644", crease: "#a08f90", disc: -1, paws: 0, legs: 0, tail: () => 1,
+      onHead: blotches([[0.2, 4.6, 1.1], [1.1, 5.3, 0.7], [1.9, 3.6, 1.2], [2.7, 5.2, 0.9], [3.6, 4.4, 1.2], [4.5, 5.4, 0.7], [5.3, 3.7, 1], [0.7, 2, 0.6], [3, 1.6, 0.8], [5.9, 6, 0.5], [2.2, 6, 0.5], [4.1, 2.2, 0.5]]),
+      // Red all through, but for its legs.
+      onBody: [{ from: [0, -2.6, 0], to: [1, -2.6, 0], wide: 4, narrow: 3.8, ink: EXTRA, soft: 0.6, isAlways: true }],
+    },
+  },
+  {
+    id: "crestfox", name: "Crestfox", size: 1,
+    body: bodyWith(DOG, { stride: "tiptoe", spine: 12.4, thigh: 4.7, shin: 4.8, girth: 0.82, ruff: 0.86, thickLegs: 0.78, paw: 1.5, skull: 4.9, cheeks: 0.95, voice: "yip", pants: false, eye: { slit: true, wide: 1.5, tall: 1.5, apart: 0.58 }, horns: { base: [-1.4, 4, 0.7], tip: [-6.6, 3.2, 0.5], wide: 1.5, narrow: 0.35 }, ear: { base: [-0.8, 3, 3.2], tip: [-4.8, 3.6, 1.4], wide: 1.9, narrow: 0.4, blend: 1 }, snout: { from: [2.8, -1.4], to: [9, -3], wide: 2.4, narrow: 0.95 }, tail: { bone: 1.7, size: [1.2, 1.6, 2, 1.7, 0.5], shape: [0.15, -0.1, 0.35], keeps: 0.7, fluffs: 0.4, wags: false } }),
+    coat: { base: "#ee7f35", dark: "#138a8c", light: "#fbd9a8", crease: "#a94f1b", eye: "#35c4b5", glow: "#b8fff2", rim: "#12302f", lid: LID, nose: "#0d3b3d", snout: 0, horns: 1, ears: 1, paws: 1, tail: (i) => during(i, 6, 8), onHead: [{ from: [4.4, 2.6, 0], to: [8.6, -1.6, 0], wide: 1, narrow: 0.45 }, { from: [2.6, -0.9, 4.2], to: [-0.6, -1.6, 5.4], wide: 0.75, narrow: 0.35, both: true }, { from: [6, -3.8, 0], to: [9, -4, 0], wide: 1.1, narrow: 0.7, ink: LIGHT, soft: 0.3 }], onBody: [...[0.14, 0.42, 0.7].map((part) => ({ ...stripe(part, 0.62, 0.4), soft: 0.1 })), { ...BIB, soft: 0.6 }] },
+  },
+  {
+    id: "thala-lizard", name: "Thala lizard", size: 1,
+    body: bodyWith(CAT, { ...REPTILE, stride: "dart", limbs: "sprawled", spine: 11, girth: 0.56, ruff: 0.52, neck: 0.62, cranes: 11, thigh: 3.3, shin: 3.2, foot: 0.8, thickLegs: 0.5, paw: 1.3, skull: 3.2, cheeks: 0.75, voice: "krrk", horns: { base: [-1.9, 2, 0.5], tip: [-2.2, 1.7, 0.5], wide: 0.8, narrow: 0.2 }, ear: { base: [-0.3, 2.3, 2], tip: [-3.4, 0.2, 1.4], wide: 0.8, narrow: 0.2, blend: 0.3 }, eye: { wide: 1.05, tall: 1.15, slit: false, apart: 0.8, down: -0.3 }, snout: { from: [1.9, -0.6], to: [4.7, -1.1], wide: 2.5, narrow: 1.45, forked: 4.6 }, tail: { bone: 2, size: [1.9, 1.9, 1.6, 1.1, 0.35], shape: [-0.3, -0.05, 0.25], keeps: 1, fluffs: 0 } }),
+    coat: { base: "#f1cdc9", dark: "#c8323f", light: "#fdece8", crease: "#b98683", eye: "#3a1a1f", glow: "#8d4b52", rim: "#1c0c0f", lid: "#f6dcd8", nose: "#a5565b", nostrils: "#a5565b", snout: -0.3, paws: -0.4, horns: 1, ears: 1, tail: (i) => (i % 3 === 2 ? 0.55 : 0), onBody: spots([[0.08, 3.9, 0.6], [0.36, 3.9, 0.6], [0.64, 3.9, 0.6], [0.92, 3.9, 0.6]], 0.55).map((mark) => ({ ...mark, both: true, soft: 0.35 })) },
+  },
+  {
+    id: "thala-glider", name: "Thala glider", size: 0.85,
+    body: bodyWith(CAT, {
+      stride: "patter", steepest: 0.5, spine: 9.2, girth: 1.14, ruff: 1.02, neckLeans: 0.6, thigh: 3, shin: 2.9, foot: 1.2, thickLegs: 0.72, paw: 1.45, skull: 4.7, cheeks: 0.9, voice: "wheeoo", wings: { long: 20, sinks: 105 },
+      mane: { round: 5, tufts: { count: 13, long: 2.1, wide: 1.5, narrow: 0.35 } }, ear: { base: [-0.8, 3.6, 2.6], tip: [-3, 3.2, 1.2], wide: 1.1, narrow: 0.3, blend: 0.5 },
+      eye: { wide: 1.3, tall: 1.4, slit: true, apart: 0.68, down: -0.16 }, snout: { from: [2.8, -0.9], to: [7.4, -2.3], wide: 3.2, narrow: 2.1 }, tail: { bone: 1.75, size: [1.5, 1, 0.6, 0.4, 0.3], shape: [-0.3, 0.1, 0.5], keeps: 0.9, fluffs: 0 },
+    }),
+    coat: {
+      base: "#b98270", dark: "#6b2f38", light: "#f8f1e4", extra: "#cf3f3d", crease: "#74413c", eye: "#e2a13a", glow: "#ffdf96", rim: "#2a1213", lid: "#d9a892", nose: "#5a2429", nostrils: "#5a2429", whiskers: "#fbf3e6", wings: ["#e9b877", "#b9d3b0"], snout: 0.15, ears: -1, mane: -1, paws: 0.7, legs: 0.35, tail: (i) => during(i, 2, 8),
+      onHead: [[4.6, 1.75, 2], [6.1, 0.95, 1.7], [7.6, 0, 1.3]].map(([out, up, wide]): Mark => ({ from: [out!, up!, -wide!], to: [out!, up!, wide!], wide: 0.22, soft: 0.1 })),
+      onBody: [{ from: [0, -3.4, 0], to: [1.1, -3, 0], wide: 3, narrow: 2.6, ink: EXTRA, soft: 0.6, isAlways: true }],
+    },
+  },
+  {
+    id: "oren-elder", name: "Oren elder", size: 1.45,
+    // Bent over, on its hands, under a back that is larger than all the rest of it.
+    body: bodyWith(CAT, {
+      stride: "shuffle", steepest: 0.5, spine: 8.6, girth: 0.92, ruff: 0.8, neck: 0.42, neckLeans: -0.5, thigh: 5.8, shin: 5.2, foot: 1.5, fore: { thigh: 6.4, shin: 5.6 }, thickLegs: 0.26, paw: 1.15, skull: 4.1, cheeks: 0.9, voice: "hoom", tendrils: 5.6,
+      shell: { hides: false, dome: 7.6, high: 4.2, rim: 0 }, eye: { wide: 1.15, tall: 1.2, slit: false, apart: 0.56, down: -0.12 }, ear: { base: [-0.3, 2.4, 2], tip: [0, 0.2, 0.1], wide: 0.5, narrow: 0.4, blend: 0.4 },
+      snout: { from: [2.6, -1], to: [4.4, -1.6], wide: 2, narrow: 1.5 }, tail: { bone: 0.7, size: [1.7, 1.2, 0.7, 0.3], shape: [-0.5, -0.1, 0.4], keeps: 1, fluffs: 0 },
+    }),
+    coat: {
+      base: "#9fa8a8", dark: "#5fa99d", light: "#8fd0c1", extra: "#d8434a", crease: "#5f6e6c", eye: "#2a1a18", glow: "#8d6a5c", rim: "#1a0f10", lid: "#a92f38", nose: "#7d1f2a", nostrils: "#7d1f2a", tendrils: "#cc2f3c", snout: 0, paws: 0, shell: 1,
+      onHead: [{ from: [0.6, -0.6, -2], to: [0.6, -0.6, 2], wide: 7, ink: EXTRA, isAlways: true }],
+      onBody: [{ from: [0.1, 9, 2.6], to: [0.35, 9.6, 1], wide: 1.8, narrow: 1.2, ink: LIGHT, both: true, soft: 0.6 }, { from: [0.8, 7, 4.6], to: [0.95, 5.4, 5.6], wide: 1.5, narrow: 1, ink: LIGHT, both: true, soft: 0.6 }, { from: [0.2, 4, 6], to: [0.4, 3.4, 6.4], wide: 1.3, narrow: 0.8, ink: LIGHT, both: true, soft: 0.6 }],
+    },
+  },
+  {
+    id: "quiet", name: "The Quiet", size: 1,
+    // All that it is floats in the box. What is under that only carries it.
+    body: bodyWith(CAT, {
+      stride: "creep", limbs: "spider", steepest: 0.3, spine: 6.4, girth: 0.62, ruff: 0.42, thigh: 6.4, shin: 6.2, foot: 0.7, thickLegs: 0.34, paw: 0.9, skull: 3.7, cheeks: 0.5, voice: "mmm", tank: { wide: 6, high: 5.6, over: 9.4 },
+      eye: { wide: 1.05, tall: 1.35, slit: false, apart: 0.42, down: 0.06 }, ear: { base: [0, 2.2, 1.6], tip: [0, 0.1, 0.1], wide: 0.4, narrow: 0.4, blend: 0.4 }, snout: { from: [0.6, -0.8], to: [0.9, -1], wide: 1.4, narrow: 1.4 }, tail: { bone: 0.15, size: [0.8, 0.7, 0.6], shape: [0, 0, 0], keeps: 1, fluffs: 0 },
+    }),
+    coat: {
+      base: "#d9dedd", dark: "#4b5457", light: "#f7f1e6", extra: "#c99f86", crease: "#8b9795", eye: "#2c4a47", glow: "#7fd6c0", rim: "#18302e", lid: "#efe5d5", nose: "#b9a58e", lamp: "57 226 150", snout: -1, ears: -1, legs: 1, arms: 1, paws: 1, tail: () => 0,
+      onHead: [{ from: [0, 0, -1], to: [0, 0, 1], wide: 6, ink: LIGHT, isAlways: true }, { from: [0.4, 3.6, 0], to: [-2.6, 2.4, 1.6], wide: 0.5, narrow: 0.35, ink: EXTRA, soft: 0.4 }, { from: [0.4, 3.6, 0], to: [-2.4, 2, -2], wide: 0.45, narrow: 0.3, ink: EXTRA, soft: 0.4 }, { from: [0.4, 3.6, 0], to: [2.4, 2.8, 0.4], wide: 0.5, narrow: 0.25, ink: EXTRA, soft: 0.4 }, { from: [-0.4, -1, 3.6], to: [-1.8, 2, 2.6], wide: 0.45, narrow: 0.3, ink: EXTRA, both: true, soft: 0.4 }],
+    },
   },
 ];

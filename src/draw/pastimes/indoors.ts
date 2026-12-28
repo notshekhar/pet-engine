@@ -1,5 +1,6 @@
 import { clamp, during, fraction } from "../../engine/vectors";
 import { lines, oval, plate, shade, shapeOf } from "../sticker";
+import { type Mood, drawThingFace, heart } from "../thingFace";
 import type { Drawing } from ".";
 
 /** Held across its chest, the neck up in front of it. */
@@ -10,15 +11,19 @@ export const GUITAR: Drawing = {
     const turned = Math.atan2(hy - by, hx - bx);
     const along = (far: number, off = 0): readonly [number, number] => [bx + Math.cos(turned) * far - Math.sin(turned) * off, by + Math.sin(turned) * far + Math.cos(turned) * off];
     const end = Math.max(13, Math.hypot(hx - bx, hy - by) + 3);
-    line("#7a4a2b", 1.7, lines(along(3), along(end)));
+    line("#7a4a2b", 2, lines(along(3), along(end)));
     fill("#5d3620", shapeOf(along(end, -1.3), along(end + 3.4, -1.7), along(end + 3.4, 1.7), along(end, 1.3)));
     const wood = shade(ink, [bx - 6, by - 6, bx + 6, by + 6], "#f2b765", "#d1813a");
-    fill(wood, oval(...along(-3.2), 5.4, 5.2, turned));
-    fill(wood, oval(...along(2.6), 3.9, 3.9, turned));
+    fill(wood, oval(...along(-3.4), 6, 5.8, turned));
+    fill(wood, oval(...along(2.8), 4.3, 4.3, turned));
     detail(() => {
       ink.fillStyle = "#4b2b18";
       ink.beginPath();
       oval(...along(0.6), 1.6)(ink);
+      ink.fill();
+      ink.fillStyle = "#ff6f7d";
+      ink.beginPath();
+      heart(...along(-5.6, 2.6), 1.1)(ink);
       ink.fill();
       ink.strokeStyle = "rgb(255 250 235 / 0.9)";
       ink.lineWidth = 0.22;
@@ -46,11 +51,21 @@ export const BOOK: Drawing = {
     detail(() => {
       ink.strokeStyle = "rgb(90 90 105 / 0.55)";
       ink.lineWidth = 0.3;
-      for (const side of [-1, 1]) for (const row of [0, 1, 2]) {
+      for (const row of [0, 1, 2]) {
         ink.beginPath();
-        lines([side * 1.4, -2.7 + row * 0.75], [side * (6 + row * 0.5), -2.9 + row * 0.8])(ink);
+        lines([1.4, -2.7 + row * 0.75], [6 + row * 0.5, -2.9 + row * 0.8])(ink);
         ink.stroke();
       }
+      // It is a book about fish.
+      ink.fillStyle = "#4fa8dc";
+      ink.beginPath();
+      oval(-4.6, -2.2, 1.8, 0.85)(ink);
+      shapeOf([-3.2, -2.2], [-1.7, -3.1], [-1.9, -1.4])(ink);
+      ink.fill();
+      ink.fillStyle = "#ffffff";
+      ink.beginPath();
+      oval(-5.5, -2.4, 0.3)(ink);
+      ink.fill();
     });
     if (!done) return;
     // The page on its way over.
@@ -61,6 +76,8 @@ export const BOOK: Drawing = {
 };
 
 const PETALS = ["#ff8fab", "#ffd166", "#9b8cff", "#ff9f5a", "#7cc7ff"] as const;
+/** Seconds that the can is there. */
+const WATERS_FOR = 5.4;
 /** A pot, a sprout, leaves, and at last the flower. */
 export const PLANT: Drawing = {
   before({ fill, line, detail }, { ink, prop: { done, pick }, t, paw }) {
@@ -74,15 +91,18 @@ export const PLANT: Drawing = {
     }
     const blooms = during(done, 0.72, 1);
     if (blooms > 0.02) {
-      for (let i = 0; i < 6; i++) {
-        const turn = (i / 6) * Math.PI * 2 + t * 0.1;
-        fill(PETALS[Math.floor(pick * PETALS.length)]!, oval(top[0] + Math.cos(turn) * 2.7 * blooms, top[1] + Math.sin(turn) * 2.7 * blooms, 2.1 * blooms, 1.6 * blooms, turn));
+      for (let i = 0; i < 7; i++) {
+        const turn = (i / 7) * Math.PI * 2 + Math.sin(t * 1.5) * 0.12;
+        fill(PETALS[Math.floor(pick * PETALS.length)]!, oval(top[0] + Math.cos(turn) * 4.3 * blooms, top[1] + Math.sin(turn) * 4.3 * blooms, 2.7 * blooms, 2.1 * blooms, turn));
       }
-      fill("#ffe58a", oval(...top, 1.7 * blooms));
+      fill("#ffe58a", oval(...top, 3.3 * blooms));
+      detail(() => drawThingFace(ink, { x: top[0], y: top[1] - 0.4 * blooms, size: 1.3 * blooms, mood: "glad", t }));
     }
     fill(shade(ink, [-6, 0, 6, 0], "#e08a5b", "#c4663b"), shapeOf([-5, -6.4], [5, -6.4], [3.8, 0.6], [-3.8, 0.6]));
-    fill("#d67b4c", plate(-5.8, -8.2, 11.6, 2.6, 0.7));
-    if (t > 5.4) return;
+    fill("#ea9a6c", plate(-5.9, -8.4, 11.8, 2.9, 1.2));
+    // It drinks, and then it waits for what comes out of it.
+    detail(() => drawThingFace(ink, { x: 0, y: -3.6, size: 1.4, mood: potMood(t, done), t: t + 1.7 }));
+    if (t > WATERS_FOR) return;
     // The can, and what comes out of it.
     const [px, py] = [paw[0] + 1.5, paw[1]];
     line("#5b8fb0", 0.9, (one) => one.arc(px - 2.8, py - 0.6, 2.6, 1.2, 5));
@@ -99,6 +119,8 @@ export const PLANT: Drawing = {
     });
   },
 };
+
+const potMood = (t: number, done: number): Mood => (done > 0.75 ? "glad" : t < WATERS_FOR ? "hungry" : "happy");
 
 /** What it paints, bit by bit. The canvas is 16 wide and 13 high. */
 const PICTURES: readonly ((ink: CanvasRenderingContext2D) => void)[] = [
@@ -168,27 +190,27 @@ export const PAINTING: Drawing = {
   },
 };
 
-/** A mug as large as its face. */
+/** A mug as large as its face, with one of its own. */
 export const COFFEE: Drawing = {
   before({ fill, line, detail }, { ink, paw, prop: { done }, t }) {
-    const [x, y] = [paw[0] + 2.6, paw[1] - 1.4];
+    const [x, y] = [paw[0] + 2.8, paw[1] - 1.8];
     ink.save();
     ink.translate(x, y);
     ink.rotate(-done * 0.7);
-    line("#f08a6c", 1, (one) => one.arc(3.6, 0, 1.9, -1.3, 1.3));
-    fill("#f7a58a", plate(-3.4, -3, 6.8, 6.4, 1.1));
-    fill("#5a3521", oval(0, -2.9, 3, 0.9));
+    line("#ff8c78", 1.3, (one) => one.arc(4.5, 0.2, 2.2, -1.3, 1.3));
+    fill(shade(ink, [-4.4, 0, 4.4, 0], "#ffb8a2", "#ff9a84"), plate(-4.4, -3.8, 8.8, 8, 2.2));
+    fill("#6b402a", oval(0, -3.7, 3.9, 1.1));
+    detail(() => drawThingFace(ink, { x: 0, y: 0.1, size: 1.5, mood: done > 0.4 ? "amazed" : "happy", t }));
     ink.restore();
     detail(() => {
-      ink.lineCap = "round";
-      ink.lineWidth = 0.8;
+      // What comes off it is a heart now and then.
       for (let i = 0; i < 3; i++) {
-        const up = fraction(t * 0.42 + i / 3);
-        ink.strokeStyle = `rgb(255 255 255 / ${Math.sin(up * Math.PI) * 0.75 * (1 - done)})`;
+        const up = fraction(t * 0.36 + i / 3);
+        ink.fillStyle = `rgb(255 ${i ? "255 255" : "140 150"} / ${Math.sin(up * Math.PI) * 0.8 * (1 - done)})`;
         ink.beginPath();
-        ink.moveTo(x + (i - 1) * 1.6, y - 5 - up * 7);
-        ink.quadraticCurveTo(x + (i - 1) * 1.6 + Math.sin(t * 3 + i) * 1.5, y - 7 - up * 7, x + (i - 1) * 1.6, y - 9 - up * 7);
-        ink.stroke();
+        const [px, size] = [x + (i - 1) * 2 + Math.sin(t * 2.4 + i * 2) * 1.1, 0.9 + up * 0.9];
+        (i ? oval(px, y - 6 - up * 11, size) : heart(px, y - 6 - up * 11, size))(ink);
+        ink.fill();
       }
     });
   },

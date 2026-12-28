@@ -8,11 +8,12 @@ import { pairOf } from "./bodies";
 import { facing, wayOf } from "./expressions";
 import { skid } from "./feet";
 import { type Arc, GRIPS, JUMPS_OVER, arcOf } from "./flight";
+import { sinksOf } from "./gliding";
 import { forwardOf, homeOf } from "./frame";
 import { type Action, type Leg, type Pet, type Want, pickBetween } from "./pet";
 import { LEG, STEP } from "./skeleton";
 import { roomOf } from "./surfaces";
-import { type Vec, add, between, clamp, mix } from "./vectors";
+import { type Vec, add, between, clamp, hypot, mix } from "./vectors";
 
 /** From this much time to load on, it wiggles first: that one is going to be high. */
 const WIGGLES_FROM = 0.48;
@@ -40,7 +41,7 @@ export const jump: Act = (pet, action, want, world) => {
   want.pose = "load";
   if (loads > WIGGLES_FROM) want.wiggle = Math.sin(action.t * 24) * 1.8;
   if (action.t < loads) return false;
-  pushOff(pet, x - pet.x, arcOf(rise, action.high));
+  pushOff(pet, x - pet.x, arcOf(rise, action.high, sinksOf(pet)));
   action.hasLeft = true;
   return false;
 };
@@ -84,7 +85,7 @@ export function pitchInAir(pet: Pet): void {
   const climbs = (pet.chest.vy + pet.hip.vy) / 2;
   // Turning on would hold one end of it up, and the paws there would never come down.
   if (isTouchingDown(pet)) return;
-  const angle = Math.atan2(climbs, Math.max(LEAST_FORWARD, Math.hypot(pet.vx, pet.vz)));
+  const angle = Math.atan2(climbs, Math.max(LEAST_FORWARD, hypot(pet.vx, pet.vz)));
   const { spine, steepest } = bodyOf(pet);
   const wanted = spine * Math.sin(clamp(angle * 0.85, -0.62, Math.min(0.95, steepest * 0.85)));
   const [rise, speed] = [pet.chest.y - pet.hip.y, pet.chest.vy - pet.hip.vy];

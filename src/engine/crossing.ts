@@ -4,6 +4,7 @@ import { letGo } from "./hand";
 import { fall, goLoose } from "./loose";
 import { inOwnUnits } from "./ownUnits";
 import type { Pet } from "./pet";
+import { sceneAt } from "./screens";
 import { type World, movePet, moveWoolAlong } from "./surfaces";
 import type { Vec } from "./vectors";
 
@@ -29,7 +30,7 @@ export function stepOntoFloor(pet: Pet, by: Crossing, before: World): void {
 
 /** Another one has come to live here: it falls in from the top of the screen. */
 export function dropIn(pet: Pet, world: World): void {
-  movePet(pet, [0, Math.max(0, world.top - UNDER_TOP - pet.floor), 0]);
+  movePet(pet, [0, Math.max(0, sceneAt(world, pet.x, pet.floor).top - UNDER_TOP - pet.floor), 0]);
   inOwnUnits(pet, (own) => {
     goLoose(pet, "fall");
     fall(pet, own.world(world));

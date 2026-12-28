@@ -4,7 +4,7 @@ import { YOU } from "./expressions";
 import { FLICK_LASTS } from "./joints";
 import { type Pet, type Want, chance, chase, pickBetween } from "./pet";
 import { HEAD, STEP } from "./skeleton";
-import { type Vec, clamp, minus } from "./vectors";
+import { type Vec, clamp, hypot, minus } from "./vectors";
 
 export function aimHead(pet: Pet, want: Want): void {
   const head = pet.joints[HEAD]!;
@@ -16,7 +16,7 @@ export function aimHead(pet: Pet, want: Want): void {
     // The short way round, wherever the body faces.
     yaw = Math.atan2(to[2]!, to[0]!) - pet.yaw;
     yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-    pitch = Math.atan2(to[1]!, Math.hypot(to[0]!, to[2]!));
+    pitch = Math.atan2(to[1]!, hypot(to[0]!, to[2]!));
   }
   moveEyes(pet, want, yaw, pitch);
   chase(pet.head.yaw, clamp(yaw, -1.2, 1.2) + (want.shake ?? 0), want.shake ? 40 : 11, 0.85);

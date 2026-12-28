@@ -17,6 +17,8 @@ export interface TouchDeps {
   readonly life: () => PetLife | null;
   /** Clicks are to come to the page; otherwise they go to what is behind it. */
   readonly catchMouse: (on: boolean) => void;
+  /** What the pointer looks like while it is on something of theirs. Without this it is shown on the page. */
+  readonly showCursor?: (cursor: string) => void;
   /** Whether a point is on something the app added. */
   readonly isOnExtra: (at: At) => boolean;
   /** Every click is for the page now, wherever it lands. */
@@ -106,10 +108,16 @@ export class Touch {
     const life = this.#deps.life();
     this.#over = life ? this.#overIn(life) : null;
     const wantsMouse = this.#over !== null || this.#press !== null || this.#deps.wantsAll?.() === true;
-    document.documentElement.style.cursor = this.#press?.isHolding ? "grabbing" : this.#over?.pet ? "grab" : this.#over ? "pointer" : "";
+    this.#showCursor(this.#press?.isHolding ? "grabbing" : this.#over?.pet ? "grab" : this.#over ? "pointer" : "");
     if (wantsMouse === this.#hasMouse) return;
     this.#hasMouse = wantsMouse;
     this.#deps.catchMouse(wantsMouse);
+  }
+
+  #showCursor(cursor: string): void {
+    const { showCursor } = this.#deps;
+    if (showCursor) showCursor(cursor);
+    else document.documentElement.style.cursor = cursor;
   }
 
   #overIn(life: PetLife): Over | null {

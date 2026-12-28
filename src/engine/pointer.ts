@@ -8,7 +8,7 @@ import type { PoseName } from "./gaits";
 import { type Action, type Pet, type Spot, type Want, chase } from "./pet";
 import { LEG, STEP } from "./skeleton";
 import { woolSize } from "./thread";
-import { add, clamp } from "./vectors";
+import { add, clamp, hypot } from "./vectors";
 import { knockWool } from "./wool";
 /** How long the pointer rests, in seconds, before the pet that follows it turns to you, sits, lies down and sleeps. In between it amuses itself (ideas.ts). */
 const SETTLE_AFTER = 0.3;
@@ -25,7 +25,7 @@ function waitUntilThere(pet: Pet): void {
   const { reach } = bodyOf(pet);
   const isSettling = point.still > SETTLE_AFTER;
   const near = isSettling ? reach * 2.5 : reach + 3;
-  if (Math.hypot(point.x - x, point.z - z) > near) point.still = 0;
+  if (hypot(point.x - x, point.z - z) > near) point.still = 0;
 }
 
 /** A click: the paw goes up, then down on the pointer. Both buttons' worth of paws for a middle click. */
@@ -36,7 +36,7 @@ const TAP_LASTS = 0.3;
 function tapFloor(pet: Pet, tap: Pet["taps"][number], want: Want): void {
   const { point } = pet;
   // The click itself is long done. The pet comes running, and pats the place when it is there.
-  if (!tap.t && Math.hypot(point.x - pet.x, point.z - pet.z) > bodyOf(pet).reach + 4) {
+  if (!tap.t && hypot(point.x - pet.x, point.z - pet.z) > bodyOf(pet).reach + 4) {
     want.tow = point;
     want.look = { x: point.x, y: 0, z: point.z };
     want.pose = runningPose(pet);
@@ -65,7 +65,7 @@ function carryAlong(pet: Pet, carry: NonNullable<Pet["carry"]>, want: Want): voi
   point.still = 0;
   want.look = { x: wool.x, y: height, z: wool.z };
   want.tow = { x: wool.x, z: wool.z };
-  carry.isCaught = Math.hypot(wool.x - pet.x, wool.z - pet.z) < bodyOf(pet).reach + (carry.isCaught ? 5 : 2);
+  carry.isCaught = hypot(wool.x - pet.x, wool.z - pet.z) < bodyOf(pet).reach + (carry.isCaught ? 5 : 2);
   if (!carry.isCaught) {
     want.pose = runningPose(pet);
     return;
@@ -109,7 +109,7 @@ function settleDown(pet: Pet, action: Action, want: Want): void {
   dream(pet, action);
 }
 
-const runningPose = (pet: Pet): PoseName => (Math.hypot(pet.vx, pet.vz) > 70 ? "run" : "stand");
+const runningPose = (pet: Pet): PoseName => (hypot(pet.vx, pet.vz) > 70 ? "run" : "stand");
 
 /** Turning back this often, within this many seconds, is a shake. */
 const SHAKE_TURNS = 5;
@@ -168,6 +168,6 @@ export function rollUp(pet: Pet): void {
 
 export function movePoint(pet: Pet, { x, z }: Spot): void {
   const { point } = pet;
-  point.hasMoved = Math.hypot(x - point.x, z - point.z) > 0.02;
+  point.hasMoved = hypot(x - point.x, z - point.z) > 0.02;
   Object.assign(point, { x, z });
 }

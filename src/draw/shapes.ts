@@ -11,6 +11,7 @@ import { type Vec, add, clamp } from "../engine/vectors";
 import type { Camera } from "./camera";
 import { fleeceShapes, maneGroup } from "./hair";
 import { legShapes, placeOfLeg } from "./legs";
+import { discGroup, shellGroup } from "./shell";
 
 export interface Shape {
   readonly from: Vec;
@@ -49,7 +50,8 @@ export function shapesOf(pet: Pet, coat: Coat, camera: Camera): Group[] {
   return [
     { name: "tail", at: joints[TAIL + 5]!, shapes: tailShapes(pet, body, coat) },
     { name: "body", at: joints[MIDDLE]!, shapes: bodyShapes(pet, body) },
-    ...headGroups(pet, body, coat),
+    ...(body.shell ? [shellGroup(pet, body.shell, coat, camera)] : []),
+    ...(body.disc ? [discGroup(pet, body.disc, coat)] : headGroups(pet, body, coat)),
     ...maneGroup(pet, body, coat),
     ...legShapes(pet, body, coat, camera).map((shapes, i) => ({ name: `leg${i}`, at: placeOfLeg(pet, body, LEG[i]!), shapes })),
   ];
@@ -70,7 +72,7 @@ const plumpOf = (pet: Pet, part: Pet["hip"], rest: number): number =>
 const NECK_SHOWS = 1.15;
 
 function bodyShapes(pet: Pet, body: Body): Shape[] {
-  const { girth, ruff, neck } = body;
+  const { girth, ruff, neck, disc, cranes } = body;
   const { joints, pose } = pet;
   const breath = Math.sin(pet.step * STEP * 2.4) * 0.14;
   const hips = 4.3 * girth * plumpOf(pet, pet.hip, pose.hip.at);
@@ -80,7 +82,7 @@ function bodyShapes(pet: Pet, body: Body): Shape[] {
     shape(joints[HIP]!, joints[MIDDLE]!, hips, belly),
     shape(joints[MIDDLE]!, joints[CHEST]!, belly, chest, { blend: 1.4 }),
     shape(joints[CHEST]!, joints[NECK]!, chest, 3.7 * ruff, { blend: 1.4 }),
-    ...(neck > NECK_SHOWS ? [shape(joints[NECK]!, joints[HEAD]!, 3.7 * ruff, 3 * ruff, { blend: 1 })] : []),
+    ...(neck > NECK_SHOWS || disc || cranes ? [shape(joints[NECK]!, joints[HEAD]!, 3.7 * ruff, 3 * ruff, { blend: 1 })] : []),
     ...fleeceShapes(pet, body),
   ];
 }

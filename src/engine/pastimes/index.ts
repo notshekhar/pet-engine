@@ -7,6 +7,8 @@ import { STEP } from "../skeleton";
 import { type World, roomOf } from "../surfaces";
 import { drinkCoffee, paint, playGuitar, read, waterPlant } from "./indoors";
 import { PASTIMES, type PastimeName } from "./names";
+import { holdOnToTree, soak } from "./own";
+import { lightFire, waitForFlower } from "./planets";
 import { fish, gazeAtStars, ride, roast, sunbathe } from "./outdoors";
 
 export { PASTIMES, type PastimeName } from "./names";
@@ -59,6 +61,10 @@ const ALL: Record<PastimeName, Pastime> = {
   plant: { ahead: 21, lasts: [10, 12], doing: waterPlant },
   painting: { ahead: 22, lasts: [12, 17], doing: paint },
   coffee: { ahead: 0, lasts: [8, 12], doing: drinkCoffee, isTimeFor: isMorning },
+  bath: { ahead: 0, lasts: [13, 20], doing: soak },
+  blueFlower: { ahead: 19, lasts: [14, 19], doing: waitForFlower },
+  wetFire: { ahead: 20, lasts: [16, 18], doing: lightFire },
+  tree: { ahead: 9.5, lasts: [13, 20], doing: holdOnToTree },
 };
 
 /** Seconds it takes to pop up, and to be gone. */

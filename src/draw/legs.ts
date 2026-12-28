@@ -85,7 +85,24 @@ function pillar({ joints: [top, knee, ankle, paw], place: { front }, toes, body:
   ];
 }
 
-const DRAWN: Readonly<Record<LimbKind, (leg: LegToDraw) => Shape[]>> = { paws: pawedLeg, hooves: hoofedLeg, pillars: pillar };
+/** How far its toes stand apart, in radians, how long they are, and how thick, as parts of the foot. */
+const TOES = { apart: 0.75, long: 1.15, thick: 0.42, tip: 0.55 } as const;
+
+/** Thin, out from under the body, and toes with round tips that hold on to anything. */
+function sprawledLeg({ joints: [top, knee, ankle, paw], place: { side }, toes, body: { thickLegs: thick, paw: wide }, shade, arm, leg, foot }: LegToDraw): Shape[] {
+  const sole = add(paw, UP, wide * (TOES.tip - 1));
+  const out: Vec = [-toes[2] * side, 0, toes[0] * side];
+  return [
+    shape(top, knee, 2.6 * thick, 2 * thick, { shade, tone: arm, toneTo: arm, marksOf: "body" }),
+    shape(knee, ankle, 2 * thick, 1.7 * thick, { blend: 0.8, tone: arm, toneTo: leg, shade, crease: 0.8 }),
+    ...[-1, 0, 1].map((toe) => {
+      const way = unit(add(scaled(toes, Math.cos(toe * TOES.apart + 0.5)), out, Math.sin(toe * TOES.apart + 0.5)));
+      return shape(sole, add(sole, way, wide * TOES.long), wide * TOES.thick, wide * TOES.tip, { blend: 0.35, tone: foot, toneTo: foot, shade, crease: 0.8 });
+    }),
+  ];
+}
+
+const DRAWN: Readonly<Record<LimbKind, (leg: LegToDraw) => Shape[]>> = { paws: pawedLeg, hooves: hoofedLeg, pillars: pillar, sprawled: sprawledLeg, spider: sprawledLeg };
 
 /** Standing, the foot is flat on the floor. Off it, it hangs from its leg, and its toes point down behind it. */
 function toesOf(pet: Pet, body: Body, [, , ankle, paw]: LegToDraw["joints"]): Vec {

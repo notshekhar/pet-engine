@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { ANIMALS, type PetKind, bodyOf } from "./animals";
-import { speedOf } from "./loose";
+import { speedOf } from "./momentum";
 import { newPet } from "./newPet";
 import type { Mood, Pet } from "./pet";
 import { CHEST, HIP, LEG, LEGS, STEP, TAIL } from "./skeleton";
@@ -125,6 +125,8 @@ describe("a pet left alone", () => {
 });
 
 describe("a throw", () => {
+  /** Paws this near to each other, in cm, are all on the floor: it gets up from lying on its belly. */
+  const ALL_DOWN = 0.01;
   /** Seeded, so that a throw that fails here fails again. */
   const random = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -142,7 +144,7 @@ describe("a throw", () => {
       const landing = { after: Infinity, isFrontFirst: false };
       run(pet, world, 4, (time) => {
         if (pet.loose || landing.after < Infinity) return;
-        Object.assign(landing, { after: time, isFrontFirst: paws(pet, true) <= paws(pet, false) });
+        Object.assign(landing, { after: time, isFrontFirst: paws(pet, true) <= paws(pet, false) + ALL_DOWN });
       });
       expect({ i, isWell: isWell(pet), isSoon: landing.after < 3.5, isFrontFirst: landing.isFrontFirst }).toEqual({ i, isWell: true, isSoon: true, isFrontFirst: true });
     }
@@ -151,7 +153,7 @@ describe("a throw", () => {
   test.each(ANIMALS.map(({ id }) => id))("against a wall is a body that hits it, and no ball: %s", (kind) => {
     const world = desk();
     const pet = petOn(LEDGE, kind);
-    pet.x = world.right - 330;
+    pet.x = world.right - 310;
     // Well over the window, however long its legs are.
     let [x, y] = [pet.x, 360];
     applyInput(pet, { kind: "grab", what: "pet", x, y }, world);
@@ -181,11 +183,13 @@ describe("a throw", () => {
       run(pet, world, 0.1, () => applyInput(pet, { kind: "move", x: (x += vx * STEP), y: (y += vy * STEP) }, world));
       applyInput(pet, { kind: "drop" }, world);
       let landed = Infinity;
-      run(pet, world, 3, (time) => { if (!pet.loose) landed = Math.min(landed, time); });
+      // On wings it takes its time.
+      const soon = bodyOf(pet).wings ? 6 : 2.6;
+      run(pet, world, soon + 0.4, (time) => { if (!pet.loose) landed = Math.min(landed, time); });
       const did = new Set<string>();
       run(pet, world, 25, () => { if (pet.plan[0] && !pet.loose) did.add(pet.plan[0].do); });
       did.delete("land");
-      expect({ id, isSoon: landed < 2.6, goesOn: did.size > 1 }).toEqual({ id, isSoon: true, goesOn: true });
+      expect({ id, isSoon: landed < soon, goesOn: did.size > 1 }).toEqual({ id, isSoon: true, goesOn: true });
     }
   }, 20_000);
 });

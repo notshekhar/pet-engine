@@ -51,8 +51,9 @@ describe("a box that you have drawn", () => {
     expect(whereIs(life)[1]).toBeGreaterThan(DOCK.top - 10);
   });
 
-  test("nobody jumps in by itself", () => {
-    const life = new PetLife(room(DOCK, { ...BOX, from: 500, to: 800, top: 780 }), OPTIONS, 5);
+  // In the second and the third of these lives a tornado goes by.
+  test.each([5, 3, 4])("nobody jumps in by itself, and no wind blows anybody in: %i", (seed) => {
+    const life = new PetLife(room(DOCK, { ...BOX, from: 500, to: 800, top: 780 }), OPTIONS, seed);
     let hasCome = false;
     live(life, 300, () => { hasCome ||= life.pets.some((_, i) => Math.abs(whereIs(life, i)[1] - 777) < 2); });
     expect(hasCome).toBe(false);

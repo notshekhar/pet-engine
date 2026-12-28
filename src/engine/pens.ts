@@ -4,6 +4,7 @@
  */
 import type { Pet, Plan } from "./pet";
 import { CHEST } from "./skeleton";
+import { withinScreens } from "./screens";
 import type { Surface, World } from "./surfaces";
 
 /** So much under its floor, in cm, something still counts as in it: it is falling onto it. */
@@ -11,18 +12,29 @@ const UNDER = 1;
 
 const isIn = ({ walls, from, to, y: floor }: Surface, x: number, y: number): boolean => walls !== undefined && x > from && x < to && y > floor - UNDER && y < floor + walls;
 
-/** The room at a point: the box round it, or everything else. */
-function roomAt(world: World, x: number, y: number): World {
+/** The box round a point, if there is one. */
+function penAt(world: World, x: number, y: number): World | null {
   const pen = world.surfaces.find((surface) => isIn(surface, x, y));
-  return pen ? { left: pen.from, right: pen.to, top: world.top, depth: 0, surfaces: [pen] } : world;
+  return pen ? { left: pen.from, right: pen.to, top: world.top, depth: 0, surfaces: [pen] } : null;
+}
+
+const isHeld = ({ hold }: Pet): boolean => hold?.what === "pet";
+/** Out of your hand. One that the wind has is only in the box that it was in before. */
+const isFlung = ({ loose }: Pet): boolean => loose !== null && loose.blownAt < 0;
+const penOf = (pet: Pet, world: World): World | null => (isHeld(pet) ? null : penAt(world, pet.x, isFlung(pet) ? pet.joints[CHEST]![1] : pet.floor));
+
+/** How high its body is, or what it stands on. */
+function heightOf({ loose, joints, inAir, hip, chest, floor }: Pet): number {
+  if (loose) return joints[CHEST]![1];
+  return inAir ? Math.max(hip.y, chest.y) : floor;
 }
 
 /** Your hand goes in and out as it likes. */
 export const roomOfPet = (pet: Pet, world: World): World =>
-  pet.hold?.what === "pet" ? world : roomAt(world, pet.x, pet.loose ? pet.joints[CHEST]![1] : pet.floor);
+  isHeld(pet) ? world : penOf(pet, world) ?? withinScreens(world, pet.x, heightOf(pet));
 /** Only your hand takes it out. */
-export const isPenned = (pet: Pet, world: World): boolean => roomOfPet(pet, world) !== world;
-export const roomRoundWool = ({ wool, hold }: Pet, world: World): World => (hold?.what === "wool" ? world : roomAt(world, wool.x, wool.y));
+export const isPenned = (pet: Pet, world: World): boolean => penOf(pet, world) !== null;
+export const roomRoundWool = ({ wool, hold }: Pet, world: World): World => (hold?.what === "wool" ? world : penAt(world, wool.x, wool.y) ?? withinScreens(world, wool.x, wool.y));
 
 const isAcross = (pen: Surface, { y }: Surface): boolean => y >= pen.y - UNDER && y < pen.y + pen.walls!;
 

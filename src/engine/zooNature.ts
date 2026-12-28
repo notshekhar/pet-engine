@@ -95,4 +95,63 @@ export const ZOO_NATURES: Record<ZooKind, Nature> = {
     habits: [nibble, more(washFace, 1.3), { name: "popcorn", weight: 4, plan: () => [{ do: "cheer" }] }],
     joy: [{ do: "lookOut" }, { do: "cheer" }],
   },
+  koala: {
+    brisk: 0.55, melts: "mmmh", about: "Awake for four hours a day, and not all at once. Holds on to things, mostly to a tree.",
+    likes: { sleep: 6, loaf: 3, sit: 3, tree: 5, walk: 0.7, run: 0.1, dance: 0.5 },
+    habits: [more(nibble, 1.3), more(yawn, 4), { name: "nodOff", weight: 6, plan: () => [{ do: "nodOff" }] }],
+    joy: [{ do: "cheer" }],
+  },
+  capybara: {
+    brisk: 0.7, melts: "prrk", about: "Friends with everybody. Nothing has ever upset it, least of all a hot bath.",
+    likes: { sit: 4, loaf: 4, look: 1.6, sleep: 1.6, bath: 6, sunbathe: 2, run: 0.3, trot: 0.6, sniff: 1.4 },
+    habits: [more(graze, 1.2), { name: "chewCud", weight: 4, plan: () => [{ do: "chewCud", for: 7 }] }, more(yawn, 1.5)],
+    joy: [{ do: "cheer" }],
+  },
+  tortoise: {
+    brisk: 0.36, melts: "hmmh", about: "At home wherever it goes. Slow, and there before you know it. Knock first.",
+    likes: { walk: 1.6, sit: 0.4, loaf: 4, sleep: 2.4, sunbathe: 5, plant: 2, look: 1.6 },
+    habits: [more(graze, 2), { name: "tuck", weight: 4, plan: () => [{ do: "tuck", for: 5 }] }, more(yawn, 1.5)],
+    joy: [{ do: "cheer" }],
+  },
+  gecko: {
+    brisk: 1.2, melts: "chk chk", about: "Stands still like a stone, and then it is somewhere else. Licks its own eyes.",
+    likes: { statue: 2, run: 2.2, hunt: 3, pushUps: 3, lookOut: 1.6, sunbathe: 5, zoomies: 1.8, look: 2 },
+    habits: [{ name: "licksEyes", weight: 6, plan: () => [{ do: "groom", for: 3 }] }, more(chatter, 1.5)],
+    joy: [{ do: "pushUps" }, { do: "cheer" }],
+  },
+  strider: {
+    ...HERD, brisk: 0.7, melts: "oooom", about: "Has no eyes and never needed any. Hears you think, and feels the ground with its tail.",
+    likes: { walk: 2, run: 0.5, sniff: 0.6, sing: 2, look: 1.4 },
+    habits: [{ name: "hearsFar", weight: 3, plan: () => [{ do: "lookOut" }] }, { name: "listen", weight: 7, plan: () => [{ do: "listen" }] }, { name: "knockGround", weight: 5, plan: () => [{ do: "knockGround" }] }, { name: "forgetFoot", weight: 4, plan: () => [{ do: "forgetFoot" }] }],
+  },
+  crestfox: {
+    brisk: 1.2, melts: "krrr", about: "Out of a forest that is not on any map. Shows its crest, bows, and is gone between the trees.",
+    likes: { sniff: 2.4, trot: 2, run: 1.6, dance: 2, lookOut: 1.4, telescope: 2.6, jump: 1.6 },
+    habits: [{ name: "listen", weight: 4, plan: () => [{ do: "listen" }] }, { name: "display", weight: 5, plan: () => [{ do: "bow" }] }, more(playBow, 0.8), { name: "backtrack", weight: 4, roams: true, plan: () => [{ do: "backtrack" }] }, { name: "notHere", weight: 4, plan: () => [{ do: "notHere" }] }],
+    joy: [{ do: "jump", high: 28 }, { do: "bow" }],
+  },
+  "thala-lizard": {
+    brisk: 1.1, melts: "krrk krrk", about: "Up goes its neck, out of nowhere, to see who is there. Then it has to taste them.",
+    likes: { walk: 1.4, run: 1.6, look: 2, lookOut: 0.6, statue: 2, hunt: 2, sunbathe: 4 },
+    habits: [{ name: "crane", weight: 9, plan: () => [{ do: "crane" }] }, { name: "tasteAir", weight: 6, plan: () => [{ do: "tasteAir" }] }],
+    joy: [{ do: "crane" }, { do: "cheer" }],
+  },
+  "oren-elder": {
+    brisk: 0.62, melts: "hoooom", about: "Old, slow and kind. Talks with its tendrils, waits for flowers, and has never yet got a fire to burn.",
+    likes: { walk: 1.4, loaf: 2, sit: 2, look: 1.6, sleep: 1.4, sniff: 1.4, blueFlower: 6, wetFire: 6 },
+    habits: [more(yawn, 1.4), { name: "feels", weight: 3, plan: () => [{ do: "tasteAir" }] }],
+    joy: [{ do: "cheer" }],
+  },
+  quiet: {
+    brisk: 0.7, melts: "mmmm", about: "Only a thought, in a box, on legs. Nods to everybody, and wants to know what they are made of.",
+    likes: { walk: 1.6, look: 2.4, statue: 2.4, lookOut: 0.4, sit: 0.6, dance: 0.6 },
+    habits: [{ name: "float", weight: 8, plan: () => [{ do: "float" }] }, { name: "scan", weight: 6, plan: () => [{ do: "scan" }] }],
+    joy: [{ do: "float" }, { do: "cheer" }],
+  },
+  "thala-glider": {
+    brisk: 1.05, melts: "prrrt", about: "Cannot fly, only fall slowly. Rides on whoever has a back, and best of all on a strider.",
+    likes: { jump: 4, hops: 2, travel: 2, sit: 1.6, sunbathe: 2, run: 0.8 },
+    habits: [{ name: "airWings", weight: 6, plan: () => [{ do: "airWings" }] }, { name: "sail", weight: 7, roams: true, plan: ({ x, way }) => [{ do: "jump", x: x + way * 60, high: 58 }, { do: "airWings" }] }],
+    joy: [{ do: "jump", high: 40 }, { do: "airWings" }],
+  },
 };

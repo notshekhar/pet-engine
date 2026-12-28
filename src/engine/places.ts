@@ -1,6 +1,7 @@
 /** Where a pet could go from where it is, and what lies there. */
 import { type Pet, pickBetween } from "./pet";
-import { type Surface, type World, jumpTo, lowestOf, roomOf, surfaceAt } from "./surfaces";
+import { type Surface, type World, jumpTo, roomOf, surfaceAt } from "./surfaces";
+import { bottomAt } from "./screens";
 import { woolSize } from "./thread";
 
 /** So many places it thinks of when it is not alone. It goes to the one with the most room round it. */
@@ -19,7 +20,7 @@ export function somewhere(pet: Pet, world: World, least: number, most = Infinity
   return pet.x < (from + to) / 2 ? Math.min(to, pet.x + least) : Math.max(from, pet.x - least);
 }
 
-export const isUpHigh = (pet: Pet, { surfaces, depth }: World): boolean => !depth && pet.floor > lowestOf(surfaces) + 4;
+export const isUpHigh = (pet: Pet, world: World): boolean => !world.depth && pet.floor > bottomAt(world, pet.x, pet.floor) + 4;
 
 /** The end of what it stands on that is nearer. */
 export function endOf(pet: Pet, world: World): number {

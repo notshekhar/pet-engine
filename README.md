@@ -1,7 +1,7 @@
 # pet-engine
 
-Small animals that live on a screen, 28 of them: from cats, dogs and a rat to a
-lion, a giraffe and an elephant. This is the part that is the same wherever they live: their simulated
+Small animals that live on a screen, 38 of them: from cats, dogs and a gecko to a
+lion, a giraffe and an elephant, and six that no zoo has. This is the part that is the same wherever they live: their simulated
 bodies, what goes on in their heads, and how they are drawn.
 [Zoomies](https://github.com/notshekhar/zoomies) and
 [oren](https://github.com/notshekhar/oren) are apps around it.
@@ -9,7 +9,7 @@ bodies, what goes on in their heads, and how they are drawn.
 Written in TypeScript for [Bun](https://bun.sh), with no dependencies.
 
 ```
-bun add github:notshekhar/pet-engine#v0.2.0
+bun add github:notshekhar/pet-engine#v0.3.0
 ```
 
 ## Who does what
@@ -75,7 +75,7 @@ The same seed and the same calls give the same life, step for step.
 ## Over a whole desktop
 
 `pet-engine/desktop/*` is a ready-made home for them in an Electron app, on
-macOS and Windows: a see-through window over everything that lets clicks
+macOS and Windows: a see-through window over every screen that lets clicks
 through, the Dock and the tops of other windows as surfaces, and ears for what
 the computer plays (macOS 14.2 and newer, and Windows).
 
@@ -83,10 +83,10 @@ the computer plays (macOS 14.2 and newer, and Windows).
 |---|---|
 | `desktopPet`, `desktop`, `ears`, `settings` | the main process |
 | `bridge` | the preload |
-| `page` | the page in the pets' window: `startPetPage(bridge, { extra })`. With `extra` an app adds something of its own to it |
+| `page` | the page in the pets' window: `startPetPage(bridge, { extra })`. With `extra` an app adds something of its own to it, and it goes where the first pet goes |
 | `addon` | the app's build: the native sources to compile (`native/`): C++ for the windows, Zig 0.17.1 for the ears |
 
-With `desktopPet.tell({ kind: "draw" })` people draw floors and boxes of their own
+With `desktopPet.tell({ kind: "draw" })` people draw floors, stairs, towers and boxes of their own
 on the screen. The page keeps them for the next time.
 
 ## Working on it

@@ -3,7 +3,8 @@ import { doesEver } from "./doings";
 import { type IdeaName, natureOf } from "./nature";
 import { type Pet, type Plan, chance, pickBetween } from "./pet";
 import { endOf, isUpHigh, isWoolHere, otherSurfaces, somewhere } from "./places";
-import { type World, homeIn, roomOf } from "./surfaces";
+import { homeOf } from "./screens";
+import { type World, roomOf } from "./surfaces";
 import { isNight, timeOf } from "./variety";
 
 interface Story {
@@ -51,7 +52,7 @@ const STORIES: readonly Story[] = [
     // Has a look at everything it can get to, and tells that all is well.
     name: "round", has: ["lookOut"], isPossible: (pet, world) => otherSurfaces(pet, world).length > 0,
     plan: (pet, world) => {
-      const home = homeIn(world.surfaces);
+      const home = homeOf(pet, world);
       const stops = otherSurfaces(pet, world).filter((surface) => surface !== home).slice(0, LONGEST_ROUND);
       return [{ do: "lookOut" }, ...stops.flatMap(({ id }): Plan[] => [{ do: "travel", to: id }, { do: "sniff" }, { do: "lookOut" }]), ...(home ? [{ do: "travel", to: home.id } as const] : []), sit(2)];
     },

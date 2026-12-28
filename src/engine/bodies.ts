@@ -3,7 +3,7 @@ import { LIMBS, type LimbKind, SPRINGS, isStiff } from "./limbs";
 import { POSES, type Pose, type PoseName } from "./gaits";
 import { CHEST, GRAVITY, HEAD, HIP, JOINTS, LEG, LEGS, TAIL, TAIL_BONES, middleOfWeight } from "./skeleton";
 import type { StrideName } from "./strides";
-import { type Vec, add, cross, minus, mix, scaled, smooth } from "./vectors";
+import { type Vec, add, cross, hypot, minus, mix, scaled, smooth } from "./vectors";
 
 export interface Ear {
   /** Both `[ahead, up, side]`: its root from the middle of the skull, and its tip from there. */
@@ -24,6 +24,8 @@ export interface Snout {
   readonly narrow: number;
   /** It goes on from there to `[ahead, up]`, as thick as this at the end: a trunk. */
   readonly trunk?: { readonly to: readonly [number, number]; readonly narrow: number };
+  /** Its tongue has two tips, and comes this far out of it, in cm. */
+  readonly forked?: number;
 }
 
 export interface Eye {
@@ -49,6 +51,8 @@ export interface TailBuild {
   readonly hangs: Vec | null;
   /** Lies in a ring on the back, so its edge has to be drawn. */
   readonly curls: boolean;
+  /** Where it grows, `[ahead, up]` from the hips. */
+  readonly root: readonly [number, number];
 }
 export interface Tail extends TailBuild {
   /** Thickness at every joint. */
@@ -69,6 +73,35 @@ export interface Tufts {
   readonly long: number;
   readonly wide: number;
   readonly narrow: number;
+}
+
+/** A dome over its back, in cm: how thick, how far over the spine its middle is, and how thick its rim, if it has one. */
+export interface Shell {
+  /** It pulls its head and legs in under it. */
+  readonly hides: boolean;
+  readonly dome: number;
+  readonly high: number;
+  readonly rim: number;
+}
+
+/** Thin ones that lie folded on its back, in cm: how long each is when it is open, and how fast it sinks on them, in cm a second. */
+export interface Wings {
+  readonly long: number;
+  readonly sinks: number;
+}
+
+/** A glass box that it carries on its back, with its head floating in it, in cm: from the middle to each side, half as high as it is, and how high over its back that middle is. */
+export interface Tank {
+  readonly wide: number;
+  readonly high: number;
+  readonly over: number;
+}
+
+/** What it has in place of a face, in cm: how wide it is across, how thick, and how far it is tilted to the front, in radians. */
+export interface Disc {
+  readonly wide: number;
+  readonly thick: number;
+  readonly tilt: number;
 }
 
 /** Long hair, in cm: all `round` the face, or as a `crest` along the back of the neck. */
@@ -110,14 +143,23 @@ export interface Build extends LegBones {
   readonly ruff: number;
   /** How long the neck is, as a part of the plain cat's. */
   readonly neck: number;
-  /** A long neck goes up more than it goes out: this much of what it is longer goes out too. */
+  /** A long neck goes up more than it goes out: this much of what it is longer goes out too. Less than 0: a low one goes out instead of up. */
   readonly neckLeans: number;
+  /** How much higher its head goes when it puts up its neck like a periscope, in cm. */
+  readonly cranes: number;
   /** How steep its back ever gets, in radians: a cat stands up on its hind legs, and a giraffe would fall over. */
   readonly steepest: number;
   readonly mane: Mane | null;
   readonly horns: Horns | null;
   readonly tusks: Horns | null;
   readonly fleece: Tufts | null;
+  readonly shell: Shell | null;
+  /** Then it has no eyes, no nose and no skull, and its ears are only there to say which way is up. */
+  readonly disc: Disc | null;
+  readonly wings: Wings | null;
+  readonly tank: Tank | null;
+  /** How long the tendrils are that hang from its face, in cm. */
+  readonly tendrils: number;
   readonly skull: number;
   /** How wide the face is. */
   readonly cheeks: number;
@@ -137,7 +179,8 @@ export type BuildChanges = Partial<Omit<Build, Part>> & { readonly [K in Part]?:
 
 /** Two joints and how far apart they always are. */
 export type Chain = readonly [from: number, to: number, length: number];
-export type LooseName = "hang" | "fall";
+/** By the scruff like a kitten, by the neck like something that never stands up, and through the air. */
+export type LooseName = "hang" | "dangle" | "fall";
 
 /** The sizes and everything that follows from them. */
 export interface Body extends Build {
@@ -171,11 +214,11 @@ interface LooseShape {
 
 export const CAT: Build = {
   spine: 11.4, thigh: 3.9, shin: 3.8, foot: 1.5, paw: 1.8, fore: {}, thickLegs: 1, limbs: "paws", rests: "sitting",
-  girth: 1, ruff: 1, neck: 1, neckLeans: 0.45, steepest: 1.25, mane: null, horns: null, tusks: null, fleece: null, skull: 6, cheeks: 1,
+  girth: 1, ruff: 1, neck: 1, neckLeans: 0.45, cranes: 0, steepest: 1.25, mane: null, horns: null, tusks: null, fleece: null, shell: null, disc: null, wings: null, tank: null, tendrils: 0, skull: 6, cheeks: 1,
   ear: { base: [-0.4, 3.4, 3.7], tip: [-0.6, 6.4, 1.1], wide: 3, narrow: 0.55, blend: 1.6 },
   snout: { from: [3.7, -1.7], to: [3.9, -1.9], wide: 2.5, narrow: 2.5 },
   eye: { wide: 1.95, tall: 2.2, apart: 0.5, down: 0.1, slit: true },
-  tail: { bone: 1.5, size: [1.6, 1.5, 1.3, 0.95], shape: [0, 0, 0], keeps: 0, fluffs: 1, wags: false, hangs: null, curls: false },
+  tail: { bone: 1.5, size: [1.6, 1.5, 1.3, 0.95], shape: [0, 0, 0], keeps: 0, fluffs: 1, wags: false, hangs: null, curls: false, root: [-3.6, 1.7] },
   voice: "meow", stride: "cat", pants: false,
 };
 
@@ -208,9 +251,10 @@ export function earJoints({ base, tip }: Pick<Ear, "base" | "tip">, head: Vec, a
 /** Bones one after another, each by its own angle: 0 hangs down, more points forward. */
 export const limb = (top: Vec, lengths: readonly number[], angles: readonly number[]): Vec[] => lengths.reduce((joints, length, i) => [...joints, add(joints.at(-1)!, [Math.sin(angles[i]!), -Math.cos(angles[i]!), 0], length)], [top]);
 
-/** The bends of a loose pet, by its own bones: hanging by the scruff, and coming down with the front legs reaching for the floor. */
+/** The bends of a loose pet, by its own bones: hanging by the scruff, hanging with its hips behind it, and coming down with the front legs reaching for the floor. */
 export const LOOSE: Record<LooseName, LooseShape> = {
   hang: { spine: [[-0.4, -13.6], [-1.8, -8.6], [-1, -3.4]], neck: [1, 3.4], head: [2.6, 4.4], front: [0.55, 1.1, 0.5], hind: [1.15, 0.05, 0.9], tail: [-0.7, 0.9] },
+  dangle: { spine: [[-6.4, -7], [-2.7, -2.7], [2.6, -1]], neck: [1.2, 3], head: [2.6, 3.4], front: [0.3, -0.1, 0.2], hind: [0.25, -0.35, 0.1], tail: [-0.7, -0.1] },
   fall: { spine: [[-5.6, 0], [0, 0.8], [5.6, 0]], neck: [1.6, 2.9], head: [2.4, 3.7], front: [0.65, 0.35, 1.1], hind: [0.35, -0.75, 0.1], tail: [-1.9, -2.6] },
 };
 
@@ -252,15 +296,15 @@ const UPRIGHT = 0.93;
 /** From the middle of the hips or the chest down to where the leg is hung on, in cm. */
 export const HANGS_UNDER = 0.7;
 /** In these its feet are where such legs stand (limbs.ts). */
-const STANDS: ReadonlySet<string> = new Set<PoseName>(["stand", "run", "sniff", "graze", "alert", "droop", "doze"]);
+const STANDS: ReadonlySet<string> = new Set<PoseName>(["stand", "run", "sniff", "graze", "alert", "crane", "droop", "doze"]);
 
 /** How high a pose holds the hips or the chest of this body. The poses were made for a plain cat. */
 function heightsFor({ paw, limbs }: Build, [thigh, shin, foot]: readonly number[], pair: keyof Pair<unknown>, lowest: number, legs: number): (height: number) => number {
-  if (!isStiff(limbs)) return (height) => lowest + (height - BELLY) * legs;
-  const { straight, leans } = LIMBS[limbs][pair];
+  const { straight, leans, rises } = LIMBS[limbs][pair];
+  if (!isStiff(limbs)) return (height) => lowest + (height - BELLY) * legs * rises;
   // Its own weight presses it down a little. Paws that are bent anyway do not show it.
   const sinks = GRAVITY / SPRINGS[limbs].push;
-  const standing = HANGS_UNDER + paw + foot! / Math.hypot(1, leans) + (thigh! + shin!) * straight + sinks;
+  const standing = HANGS_UNDER + paw + foot! / hypot(1, leans) + (thigh! + shin!) * straight + sinks;
   return (height) => Math.min(standing, lowest + ((height - BELLY) / (POSES.stand.hip - BELLY)) * (standing - lowest));
 }
 
@@ -274,11 +318,14 @@ const INSTEAD: Readonly<Record<Rest, Partial<Record<PoseName, PoseName>>>> = { s
 const NOSE_DOWN: Readonly<Record<string, number>> = { sniff: 8.6, graze: 10 };
 
 /** Where the head is from the chest. */
-function headFor(name: string, { headOut, headUp }: Pose, chest: number, { neck, neckLeans }: Build): Pick<Pose, "headOut" | "headUp"> {
+function headFor(name: string, { headOut, headUp }: Pose, chest: number, { neck, neckLeans, cranes, tank, spine }: Build): Pick<Pose, "headOut" | "headUp"> {
+  // Whatever the rest of it does: the glass is over the middle of its back.
+  if (tank) return { headOut: -spine / 2, headUp: tank.over };
+  if (name === "crane" && cranes) return { headOut, headUp: headUp * neck + cranes };
   const down = NOSE_DOWN[name];
   if (neck === 1 && name !== "graze") return { headOut, headUp };
   if (down === undefined) return { headOut: headOut * (1 + (neck - 1) * neckLeans), headUp: headUp * neck };
-  const long = Math.hypot(headOut, headUp) * Math.max(1, neck);
+  const long = hypot(headOut, headUp) * Math.max(1, neck);
   const drop = Math.max(-long * 0.9, down - chest);
   return { headOut: Math.sqrt(long ** 2 - drop ** 2), headUp: drop };
 }
@@ -318,7 +365,7 @@ export function bodyWith(kind: Build, changes: BuildChanges = {}): Body {
     landsAt: lowest + 6.8 * legs,
     thick: Array.from({ length: JOINTS }, (_, i) => (i <= CHEST ? lowest : i <= HEAD ? 5 : i < TAIL ? 1 : i < LEGS ? build.tail.sizes[i - TAIL]! : paw)),
     poses: Object.fromEntries(Object.keys(POSES).map((name) => [name, poseOf(name as PoseName)])) as Record<PoseName, Pose>,
-    shapes: { hang: restingShape(built, "hang"), fall: restingShape(built, "fall") },
+    shapes: { hang: restingShape(built, "hang"), dangle: restingShape(built, "dangle"), fall: restingShape(built, "fall") },
     chains: chainsOf(built),
   };
 }
@@ -329,7 +376,7 @@ export const standsUp = ({ steepest }: Pick<Build, "steepest">): boolean => stee
 
 /** The same body for whoever looks at it from the room, where it is `by` times as large. Its poses, its tail and its hair are its own affair, and stay as they are. */
 export function enlarged(body: Body, by: number): Body {
-  const { ear, snout, horns } = body;
+  const { ear, snout, horns, wings } = body;
   const lengths = ["spine", "thigh", "shin", "foot", "paw", "girth", "skull", "lowest", "reach", "landsAt"] as const;
   const flat = ([ahead, up]: readonly [number, number]): readonly [number, number] => [ahead * by, up * by];
   return {
@@ -340,7 +387,8 @@ export function enlarged(body: Body, by: number): Body {
     thick: body.thick.map((radius) => radius * by),
     chains: body.chains.map(([from, to, length]) => [from, to, length * by]),
     ear: { ...ear, base: scaled(ear.base, by), tip: scaled(ear.tip, by), wide: ear.wide * by, narrow: ear.narrow * by },
-    snout: { from: flat(snout.from), to: flat(snout.to), wide: snout.wide * by, narrow: snout.narrow * by, ...(snout.trunk && { trunk: { to: flat(snout.trunk.to), narrow: snout.trunk.narrow * by } }) },
+    snout: { from: flat(snout.from), to: flat(snout.to), wide: snout.wide * by, narrow: snout.narrow * by, ...(snout.trunk && { trunk: { to: flat(snout.trunk.to), narrow: snout.trunk.narrow * by } }), ...(snout.forked && { forked: snout.forked * by }) },
+    wings: wings && { long: wings.long * by, sinks: wings.sinks * by },
     horns: horns && { base: scaled(horns.base, by), tip: scaled(horns.tip, by), wide: horns.wide * by, narrow: horns.narrow * by },
   };
 }

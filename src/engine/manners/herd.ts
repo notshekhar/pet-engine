@@ -1,9 +1,9 @@
-/** Cow, sheep and giraffe: each has another idea of what to do about something new. */
+/** Cow, sheep, giraffe and strider: each has another idea of what to do about something new. */
 import { callsWith } from "../moods";
 import { nearPaw } from "../expressions";
 import { homeOf } from "../frame";
 import { UP, add, during } from "../vectors";
-import { type Manners, type Moving, inTurn, strokedWith } from "./beats";
+import { type Manners, type Moving, inTurn, keepsOn, strokedWith } from "./beats";
 import { BUCK, GRAZER, pawsGround } from "./grazers";
 
 const callsOut = callsWith((_pet, want, since) => {
@@ -82,3 +82,23 @@ function keepsSwinging(): NonNullable<Manners["cheer"]> {
   };
   return inTurn({ for: 3, pose: "alert", looks: "you", turned: 0.9, says: "hummm", face: { isHappy: true, eyes: 0.4 }, moves: swings });
 }
+
+/** Its whole face goes to where the sound was, slowly, like a dish. */
+const turnsDish: Moving = (want, t) => Object.assign(want, { tilt: Math.sin(t * 1.3) * 0.34, nod: Math.sin(t * 0.9) * 0.16 });
+
+/** It cannot see what it was. It listens until it knows, and then it is no longer worried. */
+export const STRIDER: Manners = {
+  ...GRAZER,
+  spook: inTurn(
+    { for: 0.7, pose: "brace", looks: "there", says: "oom?", backs: 30 },
+    { for: 2.4, pose: "alert", looks: "there", moves: turnsDish },
+    { for: 2.6, runs: 70, pace: "walk" },
+  ),
+  flinch: inTurn({ for: 0.8, pose: "alert", looks: "there", backs: 20, moves: turnsDish }),
+  startle: inTurn({ for: 0.6, pose: "brace", says: "OOM!", backs: 40, looks: "there" }, { for: 1.6, pose: "alert", looks: "there", moves: turnsDish }),
+  purr: strokedWith((want, t, pet) => { want.pose = "droop"; turnsDish(want, t * 0.8, pet); }, 0.8),
+  cheer: inTurn({ for: 3, pose: "alert", looks: "you", turned: 0.7, says: "hooom!", moves: (want, t) => { Object.assign(want, { mouth: 0.6 + Math.sin(t * 5) * 0.3, lean: Math.sin(t * 2.6) * 1.2, tilt: Math.sin(t * 2.6) * 0.3 }); } }),
+  mope: inTurn({ for: 1.2, pose: "alert", looks: "you", says: "oom." }, { for: 3.4, pose: "droop", turned: -0.3 }),
+  groom: keepsOn(3.6, (want, t) => Object.assign(want, { pose: "droop", shake: Math.sin(t * 9) * 0.2 }), 0.4),
+  call: callsOut,
+};

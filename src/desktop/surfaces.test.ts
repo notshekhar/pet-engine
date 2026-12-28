@@ -8,7 +8,7 @@ const OREN = 7;
 
 const window = (id: number, x: number, y: number, width: number, height: number): SeenWindow => ({ id, x, y, width, height });
 const oren = window(OREN, 100, 400, 1000, 500);
-const seen = (desk: Partial<Desk>) => surfacesOf({ area: AREA, dock: DOCK, windows: [], size: "medium", ...desk });
+const seen = (desk: Partial<Desk>) => surfacesOf({ screens: [AREA], dock: DOCK, windows: [], size: "medium", ...desk });
 const spans = (id: string, desk: Partial<Desk>) => seen(desk).filter((surface) => surface.id.startsWith(id)).map(({ from, to, top }) => [from, to, top]);
 
 describe("what a pet can stand on", () => {
@@ -47,6 +47,6 @@ describe("what a pet can stand on", () => {
 
   test("counts from the corner of the screen the pet is on", () => {
     const area = { x: 1500, y: 0, width: 1000, height: 800 };
-    expect(spans("window", { area, dock: null, windows: [window(1, 1400, 300, 400, 200)] })).toEqual([[0, 300, 300]]);
+    expect(spans("window", { screens: [area], dock: null, windows: [window(1, 1400, 300, 400, 200)] })).toEqual([[0, 300, 300]]);
   });
 });

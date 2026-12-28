@@ -2,27 +2,31 @@
 /** The page in the pet's window (window.ts): lets the pets live, draws them, and carries news between them and their app. */
 import "../page/page.css";
 
+import { PetPainter } from "../draw/painter";
+import { Drawing } from "../drawing/drawing";
 import { bodyOf } from "../engine/animals";
 import type { Pet } from "../engine/pet";
+import { HEAD } from "../engine/skeleton";
 import { clamp } from "../engine/vectors";
 import { type LifeOptions, PetLife } from "../life/life";
-import type { PetRoom } from "../life/room";
-import { DrawingBoard } from "../page/drawingBoard";
-import { Stage } from "../page/stage";
-import { SurfaceMarks, marksIn } from "../page/surfaceMarks";
+import type { PetRoom, PetScreen } from "../life/room";
+import { marksIn } from "../page/surfaceMarks";
 import { type At, Touch } from "../page/touch";
 import { Pacing } from "../page/pace";
 import { PageSpeaker } from "../voice/speaker";
 import { Voices } from "../voice/voices";
 import { kindsOf } from "./choosing";
 import type { PetBridge, PetMessage, PetSettings } from "./protocol";
+import { ScreenViews } from "./screenViews";
 
 /** Something of the app's own on the page, beside the pets: what one of them says, for one. */
 export interface PageExtra {
+  /** It is kept on the screen that the first pet is on, and is placed in points from the page's top left. */
+  readonly element: HTMLElement;
   /** What the app told with `DesktopPet.tell({ kind: "app", message })`. */
   hear(message: unknown, life: PetLife | null): void;
-  /** Before every frame. `isAsked`: the pointer is on a pet, or on this. */
-  update(life: PetLife, pageWidth: number, isAsked: boolean): void;
+  /** Before every frame. `screen`: the one that the first pet is on. `isAsked`: the pointer is on a pet, or on this. */
+  update(life: PetLife, screen: PetScreen, isAsked: boolean): void;
   /** Whether a point of the page is on it. */
   isAt(at: At): boolean;
   /** A pet was clicked, or this: then it is null. True when the click was meant for this, and the pet need not hear of it. */
@@ -37,16 +41,20 @@ export interface PetPageOptions {
 
 const optionsOf = (settings: PetSettings): LifeOptions => ({ kinds: kindsOf(settings), size: settings.size, follows: settings.followsCursor, inCage: settings.inCage });
 
+/** A room of one screen need not say so. */
+const screensOf = ({ screens, left: x = 0, top: y = 0, width, height }: PetRoom): readonly PetScreen[] => screens ?? [{ id: 0, x, y, width, height }];
+
 /** Milliseconds between two looks while there is nobody to draw. */
 const NOBODY = 100;
 
 class PetPage {
   readonly #app: PetBridge;
-  readonly #stage = new Stage(document.body);
-  readonly #surfaces = new SurfaceMarks(document.body);
+  readonly #views = new ScreenViews(new PetPainter(), { down: (at) => this.#press(at), up: () => this.#release() });
   readonly #extra: PageExtra | undefined;
   readonly #touch: Touch;
-  readonly #board: DrawingBoard;
+  readonly #drawing: Drawing;
+  /** Where the pointer is. */
+  #at: At = [-1, -1];
   #settings: PetSettings | null = null;
   #life: PetLife | null = null;
   /** As the app tells it. */
@@ -62,24 +70,16 @@ class PetPage {
     this.#app = app;
     this.#extra = extra;
     this.#zoomFactor = zoomFactor;
-    this.#board = new DrawingBoard({ parent: document.body, shelf: localStorage, changed: () => this.#enter(), toggled: () => this.#touch.look() });
+    this.#drawing = new Drawing({ shelf: localStorage, changed: () => this.#enter(), toggled: () => this.#toggleDrawing() });
     this.#touch = new Touch({
       life: () => this.#life,
       catchMouse: (on) => void app.catchMouse(on),
+      showCursor: (cursor) => this.#views.showCursor(cursor),
       isOnExtra: (at) => extra?.isAt(at) ?? false,
-      wantsAll: () => this.#board.isDrawing,
+      wantsAll: () => this.#drawing.isDrawing,
       onClick: (pet) => this.#click(pet),
       onUnlock: () => void app.save({ inCage: false }),
     });
-    window.addEventListener("pointerdown", ({ pointerId, clientX, clientY }) => {
-      // A hard throw ends anywhere on the screen, and the page still has to hear of it.
-      document.documentElement.setPointerCapture(pointerId);
-      this.#touch.down();
-      // You can still pick them up, and put them into what you have drawn.
-      if (!this.#touch.isPressing) this.#board.down([clientX, clientY]);
-    });
-    for (const end of ["pointerup", "pointercancel"] as const) window.addEventListener(end, () => this.#release());
-    window.addEventListener("contextmenu", (event) => event.preventDefault());
     window.addEventListener("resize", () => this.#undoZoom());
     this.#undoZoom();
   }
@@ -112,7 +112,7 @@ class PetPage {
   #wait(): number {
     if (!this.#life) return NOBODY;
     // What you draw follows the pointer, also while all of them sleep.
-    if (this.#board.isDrawing) this.#pacing.hurry();
+    if (this.#drawing.isDrawing) this.#pacing.hurry();
     return this.#pacing.wait(this.#life, performance.now());
   }
 
@@ -135,11 +135,14 @@ class PetPage {
         if (message.settings.speaks && this.#settings?.speaks === false) this.#answer();
         this.#settings = message.settings;
         this.#life = this.#life?.become(optionsOf(message.settings)) ?? null;
+        this.#stopDrawing(message.settings);
         this.#hurry();
         // The mouse may lie still, and a pet that begins to follow it comes running at once.
         return this.#touch.moveAgain();
       case "room":
         this.#room = message.room;
+        this.#views.show(screensOf(message.room));
+        this.#toggleDrawing();
         return this.#enter();
       case "pointer":
         return this.#point([message.x, message.y]);
@@ -153,7 +156,7 @@ class PetPage {
         this.#extra?.hear(message.message, this.#life);
         return this.#hurry();
       case "draw":
-        this.#board.toggle();
+        this.#drawing.toggle();
         return this.#hurry();
       case "surprise":
         this.#life?.surpriseThem(message.name);
@@ -165,22 +168,39 @@ class PetPage {
     }
   }
 
+  /** Nobody stands on floors while they follow the pointer or sit in the cage. */
+  #stopDrawing({ followsCursor, inCage }: PetSettings): void {
+    if (this.#drawing.isDrawing && (followsCursor || inCage)) this.#drawing.toggle();
+  }
+
   /** What there is to stand on: what the app has found, and what you have drawn. */
   #enter(): void {
     if (!this.#settings || !this.#room) return;
-    const room = this.#board.with(this.#room);
+    const room = this.#drawing.with(this.#room);
     this.#life = this.#life?.enter(room) ?? new PetLife(room, optionsOf(this.#settings), Date.now() % 1e6);
     this.#hurry();
   }
 
   #point(at: At): void {
+    this.#at = at;
     this.#touch.move(at);
-    if (this.#room) this.#board.move(at, this.#room);
+    if (this.#drawing.isDrawing && this.#room) this.#drawing.move(at, this.#room);
+  }
+
+  #press(at: At): void {
+    this.#touch.down();
+    // You can still pick them up, and put them into what you have drawn.
+    if (!this.#touch.isPressing) this.#drawing.down(at, this.#views.own.screen?.width ?? 0);
+  }
+
+  #toggleDrawing(): void {
+    this.#views.isDrawnOn = this.#drawing.isDrawing;
+    this.#touch.look();
   }
 
   #release(): void {
     this.#touch.up();
-    if (this.#room) this.#board.up(this.#room);
+    if (this.#drawing.isDrawing && this.#room) this.#drawing.up(this.#at, this.#room);
   }
 
   /** They are just glad that you are there. */
@@ -196,12 +216,35 @@ class PetPage {
     life.advance((now - this.#shownAt) / 1000);
     this.#shownAt = now;
     this.#letThemSpeak(life, now);
-    this.#stage.draw(life, devicePixelRatio / this.#zoom, this.#settings?.showsSkeleton ?? false, this.#pacing.due(life, now));
-    if (this.#room) this.#board.draw(this.#room, life.world.depth === 0);
-    this.#surfaces.draw(this.#settings?.showsSurfaces ? marksIn(life) : null);
-    this.#extra?.update(life, this.#room?.width ?? 0, this.#touch.isOverPet);
+    this.#draw(life, this.#pacing.due(life, now));
+    this.#updateExtra(life);
     // It may have walked under a pointer that stands still, or away from it.
     this.#touch.look();
+  }
+
+  #draw(life: PetLife, due: ReadonlySet<Pet>): void {
+    const { showsSkeleton = false, showsSurfaces = false } = this.#settings ?? {};
+    const marks = showsSurfaces ? marksIn(life) : null;
+    const { grips, things } = this.#drawing;
+    // Nobody stands on anything while they follow the pointer.
+    const drawn = { grips, things: life.world.depth ? [] : things, bar: this.#drawing.bar(this.#views.own.screen?.width ?? 0) };
+    for (const view of this.#views.all) {
+      // Only the page's own window is zoomed with the app.
+      const zoom = view === this.#views.own ? this.#zoom : 1;
+      const density = view.window.devicePixelRatio / zoom;
+      view.stage.draw(life, density, showsSkeleton, due);
+      view.marks.draw(marks);
+      view.showDrawn(density, drawn);
+    }
+  }
+
+  #updateExtra(life: PetLife): void {
+    const extra = this.#extra;
+    if (!extra) return;
+    const view = this.#views.at(life.onPage(life.pet.joints[HEAD]!));
+    if (!view.screen) return;
+    view.take(extra.element);
+    extra.update(life, view.screen, this.#touch.isOverPet);
   }
 
   /** You have just allowed it: then you want to know how that sounds. */
@@ -211,8 +254,8 @@ class PetPage {
   }
 
   #letThemSpeak(life: PetLife, now: number): void {
-    const wide = this.#room?.width ?? 1;
-    const sideOf = (pet: Pet): number => clamp((life.onPage([pet.x, pet.floor, pet.z])[0] / wide) * 2 - 1, -1, 1);
+    const { left = 0, width: wide = 1 } = this.#room ?? {};
+    const sideOf = (pet: Pet): number => clamp(((life.onPage([pet.x, pet.floor, pet.z])[0] - left) / wide) * 2 - 1, -1, 1);
     const seconds = this.#voices.hear(life.pets, now / 1000, this.#settings?.speaks ?? false, sideOf);
     if (seconds) void this.#app.speaking(seconds);
   }

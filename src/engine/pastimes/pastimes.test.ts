@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import { setPlan } from "../ideas";
-import { STEP } from "../skeleton";
+import { ANIMALS } from "../animals";
+import { doesEver } from "../doings";
+import { LEG, STEP } from "../skeleton";
 import { applyInput, stepPet } from "../step";
 import type { Pet } from "../pet";
 import { DOCK, desk, headOf, petAt } from "../testing/desk";
@@ -42,6 +44,50 @@ describe.each([...PASTIMES])("%s", (name) => {
     applyInput(pet, { kind: "grab", what: "pet", x, y }, desk);
     expect(until(pet, 1, () => pet.prop === null)).toBeLessThan(1);
   });
+});
+
+test("a bath is for a capybara, a tree for a koala, what grows and burns on Oren for its elder, and nobody else has any of them", () => {
+  const whoLikes = (name: PastimeName): string[] => ANIMALS.map(({ id }) => id).filter((kind) => doesEver({ kind }, name));
+  expect(["bath", "tree", "blueFlower", "wetFire"].map((name) => whoLikes(name as PastimeName))).toEqual([["capybara"], ["koala"], ["oren-elder"], ["oren-elder"]]);
+});
+
+test("a koala stands at its tree with both arms round it, and sleeps", () => {
+  const pet = petAt("koala", 440);
+  setPlan(pet, [{ do: "pastime", with: "tree", for: 14 }]);
+  until(pet, 7, () => false);
+  const { x } = pet.prop!;
+  const arms = [0, 1].map((leg) => pet.joints[LEG[leg]!.first + 3]!);
+  for (const [at] of arms) expect(Math.abs(at - x)).toBeLessThan(4);
+  expect(pet.eyes.at).toBeLessThan(0.1);
+});
+
+test("an elder waits until its flower is open, and only then it is glad", () => {
+  const pet = petAt("oren-elder", 440);
+  setPlan(pet, [{ do: "pastime", with: "blueFlower", for: 14 }]);
+  const sayings = (): string[] => pet.puffs.map(({ says }) => says);
+  until(pet, 7, () => false);
+  expect(pet.prop!.done).toBeGreaterThan(0.2);
+  expect(pet.prop!.done).toBeLessThan(0.9);
+  expect(sayings()).toEqual([]);
+  expect(until(pet, 5, () => sayings().includes("hooom"))).toBeLessThan(5);
+  expect(pet.prop!.done).toBe(1);
+});
+
+test("its fire comes, a little larger every time, and goes out every time", () => {
+  const pet = petAt("oren-elder", 440);
+  setPlan(pet, [{ do: "pastime", with: "wetFire", for: 17 }]);
+  const highest: number[] = [];
+  let was = 0;
+  until(pet, 16.5, () => {
+    const now = pet.prop?.done ?? 0;
+    if (now > 0 && was === 0) highest.push(0);
+    if (now > 0) highest[highest.length - 1] = Math.max(highest.at(-1)!, now);
+    was = now;
+    return false;
+  });
+  expect(highest).toHaveLength(3);
+  expect(highest).toEqual([...highest].sort((one, other) => one - other));
+  expect(pet.prop!.done).toBe(0);
 });
 
 test("each has its time of the day and its place", () => {

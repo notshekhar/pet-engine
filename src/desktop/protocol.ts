@@ -34,7 +34,7 @@ export type PetMessage =
   | { readonly kind: "sound"; readonly sound: PetSound }
   /** The person wants something to happen: this, or anything. */
   | { readonly kind: "surprise"; readonly name?: SurpriseName }
-  /** The person wants to draw floors and boxes of their own (page/drawingBoard.ts), or is done with it. */
+  /** The person wants to draw floors and boxes of their own (drawing/drawing.ts), or is done with it. */
   | { readonly kind: "draw" }
   /** The app's own, for what it added to the page (`PageExtra`). */
   | { readonly kind: "app"; readonly message: unknown }

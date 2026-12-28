@@ -8,7 +8,7 @@ import type { Pet } from "./pet";
 import { GRAVITY, LEG, type LegPlace, LEGS, STEP, TAIL, TAIL_BONES, TIP_A, TIP_B } from "./skeleton";
 import { swingTail } from "./hangingTail";
 import { flexTail, tailFirmness, tailJoints } from "./tail";
-import { UP, type Vec, add, between, clamp, cross, during, minus, scaled, size, unit } from "./vectors";
+import { UP, type Vec, add, between, clamp, cross, during, hypot, minus, scaled, size, unit } from "./vectors";
 
 /**
  * Bends a two-bone leg so that it reaches from `top` to `end`. The knee is always a quarter turn from the leg's line,
@@ -41,15 +41,17 @@ function legJoints(pet: Pet, index: number): Vec[] {
   const hung = add(add(add(bodyAt(pet, front), sideOf(pet), side * 2.2 * body.girth), UP, -HANGS_UNDER), forward, front ? 0.5 : -0.7);
   const paw = add(at, UP, body.paw);
   const [thigh, shin, foot] = body.bones[pairOf(front)] as [number, number, number];
-  const { bends, straight, leans, until, curls } = LIMBS[body.limbs][pairOf(front)];
+  const { bends, straight, leans, until, curls, spreads } = LIMBS[body.limbs][pairOf(front)];
   // The foot is almost in line with the leg: only a leg that stands has its toes a little in front.
-  const isUnder = 1 - during(Math.hypot(at[0] - hung[0], at[2] - hung[2]), ...until);
+  const isUnder = 1 - during(hypot(at[0] - hung[0], at[2] - hung[2]), ...until);
   const isUp = during(at[1] - pet.floor, 0, HANGS_FROM);
   const ankleWay = unit(add(unit(minus(hung, paw)), forward, curls * isUp - leans * isUnder * (1 - isUp)));
   const ankle = add(paw, ankleWay, foot);
   const missing = clamp(size(minus(ankle, hung)) - (thigh + shin) * (isStiff(body.limbs) ? STIFF_UNTIL : straight), 0, front ? SLIDES.front : SLIDES.hind);
   const top = add(hung, unit(minus(ankle, hung)), missing);
-  const { knee, heel } = bend([thigh, shin], top, ankle, scaled(sideOf(pet), bends));
+  // A leg out to the side has its knee up over it, not in front of it or behind.
+  const axle = spreads > 1 ? scaled(forward, -side) : scaled(sideOf(pet), bends);
+  const { knee, heel } = bend([thigh, shin], top, ankle, axle);
   return [top, knee, heel, add(heel, ankleWay, -foot)];
 }
 
@@ -61,7 +63,7 @@ function headJoints(pet: Pet, head: Vec): Vec[] {
   const tilt = pet.head.tilt.at;
   const side = add(scaled(level, Math.cos(tilt)), cross(level, ahead), Math.sin(tilt));
   // Ears lie back in the wind, and when it is cross or scared.
-  const ears = earJoints(bodyOf(pet).ear, head, ahead, side, Math.max(pet.ears.at, during(Math.hypot(pet.vx, pet.vz), 60, 220)) * 3.4);
+  const ears = earJoints(bodyOf(pet).ear, head, ahead, side, Math.max(pet.ears.at, during(hypot(pet.vx, pet.vz), 60, 220)) * 3.4);
   return flickEar(pet, ears, side);
 }
 
@@ -142,13 +144,11 @@ export function moveJoints(pet: Pet): void {
 }
 
 /** Back on its feet: what is left between how it landed and how it wants to stand fades out, so nothing jumps. */
-const EASE_LASTS = 0.24;
-
 function easedJoints(pet: Pet): Vec[] {
   const wanted = posedJoints(pet);
   if (!pet.ease) return wanted;
-  const { off, t } = pet.ease;
+  const { off, t, lasts } = pet.ease;
   pet.ease.t += STEP;
-  if (t >= EASE_LASTS) pet.ease = null;
-  return wanted.map((joint, i) => add(joint, off[i]!, 1 - during(t, 0, EASE_LASTS)));
+  if (t >= lasts) pet.ease = null;
+  return wanted.map((joint, i) => add(joint, off[i]!, 1 - during(t, 0, lasts)));
 }

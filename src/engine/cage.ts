@@ -7,6 +7,7 @@ import { pullOf } from "./behindBars";
 import { isFree, setPlan } from "./ideas";
 import { type Action, type ActionName, type Pet, type Plan, type Spring, chance, chase, still } from "./pet";
 import { isWoolHere, otherSurfaces } from "./places";
+import { sceneAt } from "./screens";
 import { GRAVITY, STEP } from "./skeleton";
 import { have } from "./surprises/cast";
 import { type Surface, type World, baseOf, movePet, moveWoolAlong, surfaceAt } from "./surfaces";
@@ -59,8 +60,12 @@ const middleOf = ({ from, to }: Surface): number => (from + to) / 2;
 export function newCage(sizes: readonly number[], world: World, isShut: boolean): Cage | null {
   const home = baseOf(world.surfaces);
   if (!home || world.depth) return null;
-  return { part: isShut ? "shut" : "comes", t: isShut ? SETTLED : 0, x: middleOf(home), wide: widthFor(sizes, home), y: isShut ? home.y : world.top + 10, vy: 0, line: [], home, sway: still(0), lock: still(isShut ? 1 : 0), stunned: 0 };
+  const x = middleOf(home);
+  return { part: isShut ? "shut" : "comes", t: isShut ? SETTLED : 0, x, wide: widthFor(sizes, home), y: isShut ? home.y : sceneOfCage({ x, home }, world).top + 10, vy: 0, line: [], home, sway: still(0), lock: still(isShut ? 1 : 0), stunned: 0 };
 }
+
+/** Its screen, and no other: it comes down into that one from above. */
+export const sceneOfCage = ({ x, home }: Pick<Cage, "x" | "home">, world: World): World => sceneAt(world, x, home.y);
 
 /** The room they live in: the cage, once it is shut, or all there is. */
 export function roomWith(cage: Cage | null, world: World): World {
@@ -95,7 +100,7 @@ export function stepCage(cage: Cage, pets: readonly Pet[], world: World): boolea
   chase(cage.sway, 0, 19, 0.12);
   chase(cage.lock, cage.part === "shut" && cage.t > LOCKS_AFTER ? 1 : 0, 26, 0.6);
   PARTS[cage.part](cage, pets, world);
-  return cage.part === "goes" && cage.y > world.top;
+  return cage.part === "goes" && cage.y > sceneOfCage(cage, world).top;
 }
 /** In cm a second, when somebody moves in. */
 const WIDENS = 70;
@@ -126,7 +131,7 @@ const BOUNCES = 0.26;
 
 const PARTS: Record<Cage["part"], (cage: Cage, pets: readonly Pet[], world: World) => void> = {
   comes(cage, pets, world) {
-    const hangs = Math.min(cage.home.y + HANGS_OVER, world.top - 20);
+    const hangs = Math.min(cage.home.y + HANGS_OVER, sceneOfCage(cage, world).top - 20);
     cage.y += clamp((hangs - cage.y) * 3, -LET_DOWN, LET_DOWN) * STEP;
     cage.sway.v += Math.sin(cage.t * 2.6) * 0.1 * STEP;
     if (cage.line.length !== pets.length || !pets.every((pet) => cage.line.includes(pet))) cage.line = pets.toSorted((one, other) => one.x - other.x);

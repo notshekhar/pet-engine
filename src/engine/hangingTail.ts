@@ -7,7 +7,7 @@ import { bodyOf } from "./animals";
 import { forwardOf, sideOf } from "./frame";
 import { type Pet, type Spring, chance, chase, pickBetween } from "./pet";
 import { GRAVITY, LEG, STEP, TAIL, TAIL_BONES } from "./skeleton";
-import { type Vec, clamp, dot, during, minus, scaled } from "./vectors";
+import { type Vec, clamp, dot, during, hypot, minus, scaled } from "./vectors";
 
 export interface HangingTail {
   /** How far it swings out, in radians: to the back, and to its left. */
@@ -58,7 +58,7 @@ function waitForFlies(pet: Pet, tail: HangingTail): void {
   if (timeOf(pet) < tail.fly.at + SWAT) return;
   const isStillThere = tail.fly.more > 0;
   const more = isStillThere ? tail.fly.more - 1 : Math.floor(chance(pet) * MOST_FLIES);
-  const canSwat = !pet.inAir && Math.hypot(pet.vx, pet.vz) < TOO_FAST && pet.eyes.at > AWAKE;
+  const canSwat = !pet.inAir && hypot(pet.vx, pet.vz) < TOO_FAST && pet.eyes.at > AWAKE;
   const [soonest, latest] = isStillThere && canSwat ? NEXT_FLY : NO_FLIES;
   tail.fly = { at: timeOf(pet) + pickBetween(pet, soonest, latest), way: chance(pet) < 0.5 ? -1 : 1, more };
 }
@@ -102,5 +102,5 @@ export function swingTail(pet: Pet, root: Vec): void {
   swing(tail.side, swat.side + turnedBy(pet, long), pull, -dot(jerk, sideOf(pet)) / slow);
   const least = pushedBy(pet, long);
   if (tail.back.at < least) tail.back.v = Math.max(tail.back.v, (least - tail.back.at) * 14);
-  chase(tail.up, Math.max(during(Math.hypot(pet.vx, pet.vz), ...RUNS), pet.fluff.at > FRIGHT ? 1 : 0), 6, 0.7);
+  chase(tail.up, Math.max(during(hypot(pet.vx, pet.vz), ...RUNS), pet.fluff.at > FRIGHT ? 1 : 0), 6, 0.7);
 }

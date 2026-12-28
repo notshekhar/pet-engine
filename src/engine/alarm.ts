@@ -2,14 +2,14 @@
  * Something sudden: you throw the wool or one of them, a window opens or is gone, the mouse shoots past.
  * They look up, each a moment later than the one before. What flies close by makes them jump, and what was thrown they run after.
  */
-import { speedOf } from "./loose";
+import { speedOf } from "./momentum";
 import { setPlan } from "./ideas";
 import type { ActionName, Pet, Plan } from "./pet";
 import { CHEST, STEP } from "./skeleton";
 import { canCome, gathered, have, standRound, noseReach } from "./surprises/cast";
 import { bodyOf } from "./animals";
 import { type World, surfaceUnder } from "./surfaces";
-import { type Vec, minus, size } from "./vectors";
+import { type Vec, hypot, minus, size } from "./vectors";
 
 type Thrown = { readonly what: "wool" | "pet"; readonly pet: Pet };
 
@@ -30,7 +30,7 @@ export type Held = readonly Thrown[];
 export const heldNow = (pets: readonly Pet[]): Held => pets.flatMap((pet) => (pet.hold ? [{ what: pet.hold.what, pet }] : []));
 
 const flying = ({ what, pet }: Thrown): { at: Vec; speed: number } =>
-  what === "wool" ? { at: [pet.wool.x, pet.wool.y, pet.wool.z], speed: Math.hypot(pet.wool.vx, pet.wool.vy) } : { at: pet.joints[CHEST]!, speed: pet.loose ? size(speedOf(pet)) : 0 };
+  what === "wool" ? { at: [pet.wool.x, pet.wool.y, pet.wool.z], speed: hypot(pet.wool.vx, pet.wool.vy) } : { at: pet.joints[CHEST]!, speed: pet.loose ? size(speedOf(pet)) : 0 };
 
 /** In cm a second. Something set down gently is no news. */
 const SUDDEN = 150;

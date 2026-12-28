@@ -1,13 +1,14 @@
-/** The ball of wool, or a dog's ball: it rolls, is hit, held and thrown. The thread: ./thread.ts. */
+/** The ball of wool, or a dog's ball, in somebody's hand, mouth or paws. By itself: ./rolling.ts. The thread: ./thread.ts. */
 import { bodyOf } from "./animals";
 import { headFrame } from "./headFrame";
 import { type Hold, type Pet, type Wool, pickBetween } from "./pet";
-import { GRAVITY, HEAD, STEP } from "./skeleton";
-import { type World, lowestOf, surfaceUnder } from "./surfaces";
+import { rollFreely, turnWool } from "./rolling";
+import { HEAD, STEP } from "./skeleton";
+import { bottomAt } from "./screens";
+import { type World, surfaceUnder } from "./surfaces";
 import { LOOSE_LINKS, THREAD_LIES, THREAD_LINK, moveThread, unwind, woolSize } from "./thread";
 import type { Toy } from "./toys";
-import { turnAxes } from "./turning";
-import { type Vec, add, between, clamp } from "./vectors";
+import { type Vec, add, between, clamp, hypot } from "./vectors";
 
 export function newWool(is: Toy | null, x: number, floor: number, z: number): Wool {
   const thread = is === "wool" ? looseEnd(x, floor, z) : [];
@@ -41,19 +42,20 @@ export function moveWool(pet: Pet, world: World): void {
   }
   if (pet.loose) pet.hasWool = false;
   const isHeld = hold?.what === "wool";
-  const isTouched = isHeld || carry || pet.hasWool || wool.vx || wool.vy || Math.hypot(pet.vx, pet.vz) > 1;
+  const isTouched = isHeld || carry || pet.hasWool || wool.vx || wool.vy || hypot(pet.vx, pet.vz) > 1;
   if (!isTouched && wool.still > RESTS_AFTER) return;
-  const lowest = lowestOf(world.surfaces);
+  const { x, y } = hold && isHeld ? hold.to : wool;
+  const lowest = bottomAt(world, x, y);
   wool.floor = surfaceUnder(world.surfaces, clamp(wool.x, world.left, world.right), wool.y + 4)?.y ?? lowest;
   // In your hand it goes through everything, down to the bottom.
   const floor = isHeld ? lowest : wool.floor;
   if (hold && isHeld) holdWool(wool, hold, floor);
   else if (pet.hasWool) biteWool(pet, floor);
   else if (carry) pullWool(pet, floor);
-  else rollFreely(wool, world, floor);
-  turnWool(wool, floor);
+  else rollFreely(wool, world);
+  turnWool(wool);
   if (wool.is === "ball") {
-    wool.still = Math.hypot(wool.vx, wool.vy, wool.vz) < 1 ? wool.still + STEP : 0;
+    wool.still = hypot(wool.vx, wool.vy, wool.vz) < 1 ? wool.still + STEP : 0;
     return;
   }
   unwind(wool, floor);
@@ -68,7 +70,7 @@ function biteWool(pet: Pet, floor: number): void {
   const mouth = add(add(pet.joints[HEAD]!, ahead, snout.to[0] + woolSize(wool) * 0.75), up, snout.to[1] - 2.2);
   mouth[1] = Math.max(mouth[1], floor + woolSize(wool));
   const [x, y, z] = between([wool.x, wool.y, wool.z], mouth, 0.2);
-  Object.assign(wool, { x, y, z, vx: (x - wool.x) / STEP, vy: (y - wool.y) / STEP, vz: (z - wool.z) / STEP });
+  Object.assign(wool, { x, y, z, vx: (x - wool.x) / STEP, vy: (y - wool.y) / STEP, vz: (z - wool.z) / STEP, spin: [0, 0] });
 }
 
 /** Critically damped, and so quick that you see no delay. */
@@ -83,6 +85,7 @@ function pullWool({ wool, point, carry }: Pet, floor: number): void {
   wool.z += wool.vz * STEP;
   wool.y = floor + woolSize(wool);
   wool.vy = 0;
+  wool.spin = [wool.vx, wool.vz];
 }
 
 function holdWool(wool: Wool, hold: Hold, floor: number): void {
@@ -90,40 +93,8 @@ function holdWool(wool: Wool, hold: Hold, floor: number): void {
   Object.assign(wool, { x: hold.x, y, vx: hold.vx, vy: hold.vy, vz: 0 });
 }
 
-/** Wool is soft: it slows down as it rolls, and stops. A ball goes on. */
-const STUFF: Record<Toy, { readonly bounces: number; readonly slows: number }> = { wool: { bounces: 0.45, slows: 0.8 }, ball: { bounces: 0.68, slows: 0.45 } };
-
-function rollFreely(wool: Wool, world: World, floor: number): void {
-  const radius = woolSize(wool);
-  wool.vy -= GRAVITY * STEP;
-  wool.x += wool.vx * STEP;
-  wool.y += wool.vy * STEP;
-  wool.z += wool.vz * STEP;
-  if (wool.y < floor + radius) {
-    wool.y = floor + radius;
-    const { bounces, slows } = STUFF[wool.is!];
-    wool.vy = wool.vy < -40 ? -wool.vy * bounces : 0;
-    const speed = Math.hypot(wool.vx, wool.vz);
-    const kept = Math.max(0, speed - (14 + speed * slows) * STEP) / (speed || 1);
-    wool.vx *= kept;
-    wool.vz *= kept;
-  }
-  if (wool.y > world.top - radius && wool.vy > 0) wool.vy *= -0.4;
-  const [near, far] = world.depth ? [radius, world.depth] : [-3, 3];
-  const [x, z] = [clamp(wool.x, world.left + radius, world.right - radius), clamp(wool.z, near, far)];
-  if (x !== wool.x) wool.vx *= -0.6;
-  if (z !== wool.z) wool.vz *= -0.6;
-  Object.assign(wool, { x, z });
-}
-
-/** On the floor it turns as it rolls. In the air it goes on turning as it was. */
-function turnWool(wool: Wool, floor: number): void {
-  const isRolling = wool.y < floor + woolSize(wool) + 0.1;
-  const slower = 1 - 0.8 * STEP;
-  wool.spin = isRolling ? [wool.vx, wool.vz] : [wool.spin[0] * slower, wool.spin[1] * slower];
-  const turn = STEP / woolSize(wool);
-  wool.turned = turnAxes(wool.turned, [wool.spin[1] * turn, 0, -wool.spin[0] * turn]);
-}
+/** How much of its speed a paw sets it spinning with. */
+const PAWS_SPIN = 0.6;
 
 /** Near a wall the wool is pulled back out, or the game would end in the corner. */
 export function hitWool(pet: Pet, way: number, world: World): void {
@@ -131,11 +102,13 @@ export function hitWool(pet: Pet, way: number, world: World): void {
   pet.wool.vx = (room < 25 ? -way : way) * pickBetween(pet, 70, 170);
   pet.wool.vz = pickBetween(pet, -8, 8);
   pet.wool.vy = pickBetween(pet, 40, 150);
+  // A paw comes down over it.
+  pet.wool.spin = [pet.wool.vx * PAWS_SPIN, 0];
 }
 
 /** A tap beside the wool knocks it away from the paw. */
 export function knockWool({ wool, point }: Pet): void {
   const [dx, dz] = [wool.x - point.x, wool.z - point.z];
-  const far = Math.hypot(dx, dz) || 1;
+  const far = hypot(dx, dz) || 1;
   if (far < 13) Object.assign(wool, { vx: (dx / far) * 150, vz: (dz / far) * 150, vy: 70 });
 }

@@ -53,6 +53,8 @@ const WORDS: Record<Family, readonly string[]> = {
   herd: ["mm-hm", "oh my", "hmmm", "no!"],
   pig: ["oink?", "snrk", "ooh!"],
   elephant: ["noted.", "toot?", "I remember"],
+  capybara: ["mm.", "it's fine.", "sure."],
+  reptile: ["...", "hm.", "chk?"],
 };
 
 /** Has waited for a pause to say something too. */

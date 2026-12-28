@@ -23,6 +23,9 @@ describe("which words are heard", () => {
     expect(calls("lion", "ROAAAR!", "rawr?")).toEqual(["roar", "roar"]);
     expect(calls("elephant", "TOOOT!", "PRAAAH!")).toEqual(["trumpet", "trumpet"]);
     expect(calls("cow", "MOOOO!", "muh?!")).toEqual(["moo", "moo"]);
+    expect(calls("koala", "gronk!", "groooonk", "grk?")).toEqual(["bellow", "bellow", "bellow"]);
+    expect(calls("capybara", "wheep!", "puh!", "prrk")).toEqual(["whistle", "chuff", "purr"]);
+    expect(calls("pig", "wheee-eek")).toEqual(["squeal"]);
   });
 
   test("nobody reads words aloud", () => {

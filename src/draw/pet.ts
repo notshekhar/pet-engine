@@ -8,6 +8,7 @@ import { withBox } from "./box";
 import { drawBubbles } from "./bubbles";
 import { drawButterfly } from "./butterfly";
 import { type View, inWorld, look } from "./camera";
+import { withExtras } from "./extras";
 import { drawFace } from "./face";
 import { withProp } from "./pastimes";
 import { type Picture, pictureOf } from "./picture";
@@ -51,8 +52,10 @@ export function drawPet(ink: CanvasRenderingContext2D, pet: Pet, view: View, sta
   const [x, y] = middleOf(pet, camera);
   inWorld(ink, view, petCorner(pet, view), () => {
     withProp(ink, pet, camera, () => withBox(ink, pet, camera, () => {
-      stamp(ink, x - PET_SHEET / 2, y - PET_SHEET / 2, PET_SHEET);
-      drawFace(ink, pet, camera);
+      withExtras(ink, pet, camera, () => {
+        stamp(ink, x - PET_SHEET / 2, y - PET_SHEET / 2, PET_SHEET);
+        drawFace(ink, pet, camera);
+      });
       if (showsSkeleton) drawBones(ink, pet, camera);
     }));
     drawBubbles(ink, pet, camera);

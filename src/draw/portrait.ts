@@ -5,6 +5,7 @@ import { measureIn } from "../engine/ownUnits";
 import { HEAD } from "../engine/skeleton";
 import { UP, add } from "../engine/vectors";
 import { SIDE_TILT, cameraAt, inWorld, look } from "./camera";
+import { withExtras } from "./extras";
 import { drawFace } from "./face";
 import type { PetPainter } from "./painter";
 import { pictureOf } from "./picture";
@@ -25,7 +26,9 @@ export function drawPortrait(canvas: HTMLCanvasElement, kind: PetKind, painter: 
   painter.paint([picture]);
   const ink = canvas.getContext("2d");
   if (!ink) return;
-  painter.stamp(ink, picture, 0, 0, pixels);
   const scale = pixels / WIDE;
-  inWorld(ink, { left: pixels / 2 - x * scale, floor: pixels / 2 - y * scale, scale, camera }, { x: 0, y: 0 }, () => drawFace(ink, pet, camera));
+  inWorld(ink, { left: pixels / 2 - x * scale, floor: pixels / 2 - y * scale, scale, camera }, { x: 0, y: 0 }, () => withExtras(ink, pet, camera, () => {
+    painter.stamp(ink, picture, x - WIDE / 2, y - WIDE / 2, WIDE);
+    drawFace(ink, pet, camera);
+  }));
 }

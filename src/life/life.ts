@@ -4,14 +4,16 @@
  */
 import { type View, look } from "../draw/camera";
 import { type PetKind, sizeOf } from "../engine/animals";
-import { type Cage, isCageMoving, LOCK_SIZE, lockOf, newCage, roomWith } from "../engine/cage";
+import { type Cage, isCageMoving, LOCK_SIZE, lockOf, newCage, roomWith, sceneOfCage } from "../engine/cage";
 import { type Company, hear, letOut, lockIn, loseCage, newCompany, notice, stepCompany, surprise } from "../engine/company";
 import { type Crossing, dropFromFloor, dropIn, stepOntoFloor } from "../engine/crossing";
 import { newPet } from "../engine/newPet";
 import type { Pet } from "../engine/pet";
+import { bottomAt, withinScreens } from "../engine/screens";
 import { HEAD, STEP } from "../engine/skeleton";
 import { type Input, applyInput, changeWorld } from "../engine/step";
 import type { Surprise, SurpriseName } from "../engine/surprises";
+import { worldAt } from "../engine/surprises/place";
 import { type Surface, type World, baseOf, homeIn, surfaceUnder } from "../engine/surfaces";
 import { woolSize } from "../engine/thread";
 import { colourToys } from "../engine/toys";
@@ -64,6 +66,9 @@ const placeOfNumber = (i: number, beside: number): number => Math.ceil(i / 2) * 
 
 /** Any number that makes two pets that begin together think of different things. */
 const SEEDS_APART = 7919;
+
+/** In another one of these nothing is where it was. */
+const extentOf = ({ width, height, left, top, screens }: PetRoom): string => JSON.stringify([width, height, left, top, screens]);
 
 export class PetLife {
   #room: PetRoom;
@@ -123,9 +128,24 @@ export class PetLife {
     return this.#company.cage;
   }
 
-  /** How high the screen is, in cm. */
+  /** How high the screen is that they are locked in on, in cm. */
   get sky(): number {
-    return this.#place.world.top;
+    const { world } = this.#place;
+    return this.cage ? sceneOfCage(this.cage, world).top : world.top;
+  }
+
+  /** What happens to them, if it is to be seen on this one of the room's screens: it comes in from the sides of its own. */
+  surpriseOn(screen: number): Surprise | null {
+    return this.surprise && this.#isIn(worldAt(this.#company.place, this.#place.world), screen) ? this.surprise : null;
+  }
+
+  cageOn(screen: number): Cage | null {
+    return this.cage && this.#isIn(sceneOfCage(this.cage, this.#place.world), screen) ? this.cage : null;
+  }
+
+  #isIn({ screens: some }: World, screen: number): boolean {
+    const all = this.#place.world.screens;
+    return !all || !some || some.includes(all[screen]!);
   }
 
   /** Something in here moves that is no pet. */
@@ -146,13 +166,17 @@ export class PetLife {
   #newcomer(kind: PetKind, i: number, count: number, world = this.world): Pet {
     const { surfaces, depth, left, right } = world;
     const home = baseOf(surfaces) ?? { from: left, to: right, y: 0 };
-    const [from, to] = [home.from + FROM_EDGE, home.to - FROM_EDGE];
+    // A floor can go on over several screens. They come on the first of them.
+    const on = world.screens?.find((screen) => screen.left < home.to && screen.right > home.from) ?? world;
+    const [start, end] = [Math.max(home.from, on.left), Math.min(home.to, on.right)];
+    const [from, to] = [start + FROM_EDGE, end - FROM_EDGE];
     const beside = Math.min(BESIDE, Math.max(0, to - from) / count);
-    const x = clamp((home.from + home.to) / 2 + placeOfNumber(i, beside), Math.min(from, to), Math.max(from, to));
+    const x = clamp((start + end) / 2 + placeOfNumber(i, beside), Math.min(from, to), Math.max(from, to));
     return this.#newPet(kind, x, depth / 2, home.y, this.#seed + i * SEEDS_APART, world);
   }
 
-  #newPet(kind: PetKind, x: number, z: number, floor: number, seed: number, { right } = this.world): Pet {
+  #newPet(kind: PetKind, x: number, z: number, floor: number, seed: number, world = this.world): Pet {
+    const { right } = withinScreens(world, x, floor);
     const beside = WOOL_BESIDE * sizeOf(kind);
     const wool = x + beside < right - FROM_EDGE ? x + beside : x - beside;
     return newPet({ kind, x, z, floor, seed, wool: { x: wool, z } });
@@ -160,7 +184,7 @@ export class PetLife {
 
   /** The same life in another room: what moved a little takes the pet along, and what is gone lets it fall. */
   enter(room: PetRoom): PetLife {
-    if (room.width !== this.#room.width || room.height !== this.#room.height) return this.#moved(room, this.#options);
+    if (extentOf(room) !== extentOf(this.#room)) return this.#moved(room, this.#options);
     const next = placeOf(room, this.#options);
     // A shut cage takes along whoever is in it.
     if (this.cage?.part !== "shut") for (const pet of this.pets) changeWorld(pet, this.world, next.world);
@@ -250,10 +274,12 @@ export class PetLife {
 
   /** One like it, where it was on the page. */
   #sameSpot({ kind, seed, mood }: Pet, [x, y]: readonly [number, number]): Pet {
-    const { world, view } = this;
+    const { view } = this;
     const spot = spotAt(view, x, y);
+    // The screen it was on can be gone. Then it is at the edge of the nearest.
+    const world = withinScreens(this.world, spot.x, spot.y);
     const at = clamp(spot.x, world.left + FROM_EDGE, world.right - FROM_EDGE);
-    const under = surfaceUnder(world.surfaces, at, spot.y + FROM_EDGE)?.y ?? baseOf(world.surfaces)?.y ?? 0;
+    const under = surfaceUnder(world.surfaces, at, spot.y + FROM_EDGE)?.y ?? bottomAt(world, at, spot.y);
     const pet = world.depth ? this.#newPet(kind, at, clamp(spot.z, 0, world.depth), 0, seed) : this.#newPet(kind, at, 0, under, seed);
     pet.mood = mood;
     return pet;

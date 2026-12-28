@@ -10,8 +10,8 @@ import type { Box } from "./surfaces";
 
 export interface HearingDeps {
   readonly ears: Ears;
-  /** The screen the pets are on, once there is one. */
-  readonly area: () => Box | null;
+  /** The screens the pets are on, once there are any. The page counts from the corner of the first. */
+  readonly areas: () => readonly Box[];
   readonly windows: () => readonly PlayingWindow[];
   readonly tell: (sound: PetSound) => void;
 }
@@ -43,8 +43,8 @@ export class Hearing {
   constructor(deps: HearingDeps) {
     this.#deps = deps;
     this.#listener = new Listener((heard) => {
-      const area = deps.area();
-      if (area) deps.tell({ ...heard, ...soundPlace(area, deps.windows(), this.#players, this.#side) });
+      const areas = deps.areas();
+      if (areas.length) deps.tell({ ...heard, ...soundPlace(areas, deps.windows(), this.#players, this.#side) });
     });
   }
 

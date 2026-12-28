@@ -15,8 +15,9 @@ export const TICK = 1000 / 60;
 /**
  * Ticks between two pictures, for whatever moves at least this fast over the page, in points per second: no more than a
  * few points from one picture to the next. Each number of ticks is a multiple of the one before it, so that they fall together.
+ * Only a real run is worth every tick: with five pets there is always one that trots, and it woke the computer sixty times a second for all of them.
  */
-const PACES = [{ from: 110, ticks: 1 }, { from: 14, ticks: 2 }, { from: 2.5, ticks: 4 }, { from: 0, ticks: 8 }] as const;
+const PACES = [{ from: 160, ticks: 1 }, { from: 14, ticks: 2 }, { from: 2.5, ticks: 4 }, { from: 0, ticks: 8 }] as const;
 type Ticks = (typeof PACES)[number]["ticks"];
 
 /** Legs, ears and tails swing to and fro, and the eye follows the body: they may jump further. */

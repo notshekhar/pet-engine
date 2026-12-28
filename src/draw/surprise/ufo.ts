@@ -92,6 +92,9 @@ function drawShip(ink: CanvasRenderingContext2D, { x, y, vx, t, beam }: Ufo, cam
       ink.beginPath();
       dome(ink);
       ink.clip();
+      // Small enough, and high enough, that the rim does not hide its smile.
+      ink.translate(0, -3.6);
+      ink.scale(0.85, 0.85);
       drawPilot(ink, t, beam);
     });
     fill(shade(ink, [0, -9, 0, 9], "#f3f6ff", "#b9c2de", "#6f7aa3", "#3d4568"), hull(9.5, 9, WIDE));
@@ -175,6 +178,8 @@ function drawPilot(ink: CanvasRenderingContext2D, t: number, beam: number): void
     one.bezierCurveTo(-4.6, -9 + bob, -8.2, -16.6 + bob, 0, -16.8 + bob);
     one.bezierCurveTo(8.2, -16.6 + bob, 4.6, -9 + bob, 0, -7.4 + bob);
   });
+  for (const side of [-1, 1]) paint("rgb(255 130 150 / 0.6)", oval(side * 3.6, -9.9 + bob, 0.75, 0.45));
+  paint("#2c5a3a", (one) => { one.moveTo(-0.9, -9.5 + bob); one.quadraticCurveTo(0, -9.2 + bob, 0.9, -9.5 + bob); one.bezierCurveTo(0.8, -8 + bob, -0.8, -8 + bob, -0.9, -9.5 + bob); });
   const isShut = t % 3.4 > 3.25;
   for (const side of [-1, 1]) {
     paint("#1c2433", oval(side * 2.5, -12.2 + bob + down * 0.4, 1.75, isShut ? 0.25 : 2.35, side * -0.42));

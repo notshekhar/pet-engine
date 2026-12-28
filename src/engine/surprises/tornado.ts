@@ -1,12 +1,12 @@
 /** A small tornado crosses the screen. Whoever does not get away in time goes round and round, is thrown out, and lands on its feet. */
 import { setPlan } from "../ideas";
-import { speedOf } from "../loose";
+import { speedOf } from "../momentum";
 import { type Pet, type Seeded, chance, pickBetween } from "../pet";
 import { isPenned } from "../pens";
 import { CHEST, STEP } from "../skeleton";
 import { type World, lowestOf, roomOf } from "../surfaces";
 import type { Vec } from "../vectors";
-import { clamp } from "../vectors";
+import { clamp, hypot } from "../vectors";
 import { canCome } from "./cast";
 import { HOLDS_UP, type Wind, blow, blowWool } from "./wind";
 
@@ -58,7 +58,7 @@ export const middleAt = ({ x, t, way }: Tornado, up: number): number => x - way 
 /** Round, a little inwards, and up: fast near the floor, and no more than it takes to stay there near the top. */
 const windIn = (tornado: Tornado, high: number): Wind => ([x, y, z]: Vec): Vec => {
   const up = y - tornado.floor;
-  const [dx, far] = [x - middleAt(tornado, up), Math.max(4, Math.hypot(x - middleAt(tornado, up), z))];
+  const [dx, far] = [x - middleAt(tornado, up), Math.max(4, hypot(x - middleAt(tornado, up), z))];
   const round = ROUND * clamp(far / 12, 0.3, 1);
   return [tornado.way * TRAVELS - (z / far) * round - dx * INWARDS, HOLDS_UP + (tornado.high * high - up) * 1.6, (dx / far) * round - z * INWARDS];
 };

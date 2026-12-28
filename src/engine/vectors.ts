@@ -15,7 +15,9 @@ export const scaled = (a: Vec, by: number): Vec => [a[0] * by, a[1] * by, a[2] *
 export const between = (a: Vec, b: Vec, part: number): Vec => [mix(a[0], b[0], part), mix(a[1], b[1], part), mix(a[2], b[2], part)];
 export const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const size = (a: Vec): number => Math.hypot(a[0], a[1], a[2]);
+/** `Math.hypot` guards against numbers no room has, and takes several times as long. This is asked thousands of times a second. */
+export const hypot = (x: number, y: number, z = 0): number => Math.sqrt(x * x + y * y + z * z);
+export const size = (a: Vec): number => hypot(a[0], a[1], a[2]);
 export const unit = (a: Vec): Vec => scaled(a, 1 / (size(a) || 1));
 
 /** The same direction, written so that turning to it goes the short way round. */

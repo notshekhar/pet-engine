@@ -4,7 +4,7 @@
  * `pet-engine/desktop/*`.
  */
 export { type LifeOptions, PetLife, type PetSound, type Touched } from "./life/life";
-export { PET_SIZES, POINTS_PER_CM, type PetRoom, type PetSize, type PetSurface, spotAt } from "./life/room";
+export { PET_SIZES, POINTS_PER_CM, type PetRoom, type PetScreen, type PetSize, type PetSurface, spotAt } from "./life/room";
 
 export { ANIMALS, DEFAULT_PET, type PetKind, animalOf, sizeOf, tallnessOf } from "./engine/animals";
 export { natureOf } from "./engine/nature";
@@ -17,7 +17,7 @@ export { UP, type Vec, add, clamp } from "./engine/vectors";
 
 export { PetPainter } from "./draw/painter";
 export { drawPortrait } from "./draw/portrait";
-export { DrawingBoard, type DrawingBoardDeps } from "./page/drawingBoard";
+export { Drawing, type DrawingDeps } from "./drawing/drawing";
 export { Pacing } from "./page/pace";
 export { Stage } from "./page/stage";
 export { SurfaceMarks, marksIn } from "./page/surfaceMarks";

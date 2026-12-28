@@ -5,6 +5,7 @@ import { PACE } from "./gaits";
 import { bodyOf } from "./animals";
 import { natureOf } from "./nature";
 import type { Look, Mate, Pet, Want } from "./pet";
+import { HEAD } from "./skeleton";
 import { during } from "./vectors";
 
 const wayTo = (pet: Pet, mate: Mate): 1 | -1 => (mate.x >= pet.x ? 1 : -1);
@@ -117,7 +118,8 @@ const tag: Act = (pet, action, want) => {
   const { t } = action;
   turnTo(pet, mate, want);
   want.isHappy = true;
-  if (t > 0.15 && t < 0.6) want.paws = [{ leg: nearPaw(pet), quick: 0.14, to: [mate.head[0], mate.head[1] - 3, mate.head[2]] }];
+  // Whoever is as tall as a tree it gets lower down.
+  if (t > 0.15 && t < 0.6) want.paws = [{ leg: nearPaw(pet), quick: 0.14, to: [mate.head[0], Math.min(mate.head[1] - 3, pet.joints[HEAD]![1]), mate.head[2]] }];
   if (!action.isDone && t > 0.25) {
     action.isDone = true;
     puff(pet, "tag!");

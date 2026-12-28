@@ -93,6 +93,19 @@ export const SCENES: readonly PairScene[] = [
   },
   { name: "dance", weight: (one, other) => 0.6 * (likes(one, "dance") + likes(other, "dance")), parts: [goTo(14), () => [[{ do: "dance" }], [{ do: "dance" }]]] },
   {
+    name: "taste", weight: (one) => (one.kind === "thala-lizard" ? 7 : 0),
+    parts: [goTo(5), () => [[{ do: "tasteFriend" }], wait], () => [[{ do: "rest", for: 1.4 }], [{ do: "startle" }]]],
+  },
+  {
+    // Two of a kind have the most to say to each other this way.
+    name: "tendrils", weight: (one, other) => (one.kind === "oren-elder" ? (other.kind === one.kind ? 14 : 6) : 0),
+    parts: [goTo(2), () => [[{ do: "feelFriend" }], [{ do: "feelFriend" }]]],
+  },
+  {
+    name: "scan", weight: (one) => (one.kind === "quiet" ? 7 : 0),
+    parts: [goTo(16), () => [[{ do: "scanFriend" }], wait]],
+  },
+  {
     name: "scare", weight: (one) => (one.kind === "fox" ? 3 : doesEver(one, "stalk") ? 0.6 * likes(one, "stalk") : 0),
     parts: [() => [[{ do: "meetUp", near: 6, pose: "crouch" }], null], () => [[{ do: "boo" }], [{ do: "startle" }]]],
   },

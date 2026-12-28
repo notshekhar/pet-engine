@@ -10,7 +10,7 @@ const CAN_WAIT: ReadonlySet<ActionName> = new Set(["go", "rest", "sniff", "groom
 const isBusyWithSomething = ({ hasWool, butterfly, box, prop, bubbles }: Pet): boolean => hasWool || butterfly !== null || box !== null || prop !== null || bubbles.length > 0;
 
 /** It would come if somebody called it. */
-export const isReady = (pet: Pet): boolean => !pet.mate && isFree(pet) && pet.mood !== "calling" && !isBusyWithSomething(pet) && pet.plan[0] !== undefined && CAN_WAIT.has(pet.plan[0].do);
+export const isReady = (pet: Pet): boolean => !pet.mate && !pet.isPerched && isFree(pet) && pet.mood !== "calling" && !isBusyWithSomething(pet) && pet.plan[0] !== undefined && CAN_WAIT.has(pet.plan[0].do);
 
 export const surfaceOf = (pet: Pet, { surfaces }: World): Surface | undefined => surfaceAt(surfaces, pet.x, pet.floor);
 

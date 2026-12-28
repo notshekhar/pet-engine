@@ -8,8 +8,10 @@ import { bodyOf } from "./animals";
 import { type Cage, lower, newCage, release, roomOfWool, roomWith, stepCage } from "./cage";
 import { type Crowding, goOwnWay, makeRoom } from "./crowding";
 import { isItself, setPlan } from "./ideas";
+import { moveToys } from "./kicks";
 import { type Mate, type Pet, chance, pickBetween } from "./pet";
 import { roomOfPet, roomRoundWool } from "./pens";
+import { type Perch, endPerch, findPerch, nextRide, roomWithSeat, stepPerch } from "./perching";
 import { movePoint } from "./pointer";
 import { canVisit } from "./places";
 import { isReady, stageOf, surfaceOf } from "./ready";
@@ -21,8 +23,10 @@ import { type Heard, type Hearing, newHearing } from "./sounds/listeners";
 import { react } from "./sounds/react";
 import { stepPet } from "./step";
 import { type Surprise, type SurpriseName, newSurprise, pickSurprise, stepSurprise } from "./surprises";
+import { type Place, castAt, pickPlace, worldAt } from "./surprises/place";
 import type { Surface, World } from "./surfaces";
 import { apart } from "./together";
+import { hypot } from "./vectors";
 
 interface Meeting {
   /** Each is with the one before it, and the first with the second. */
@@ -54,9 +58,14 @@ export interface Company {
   borrowAt: number;
   /** Something that happens to all of them right now. */
   surprise: Surprise | null;
+  /** Where that is, when there are several screens. */
+  place: Place | null;
   surpriseAt: number;
   /** The ones there have been, the newest first. */
   seen: readonly SurpriseName[];
+  /** One of them that sits on another one (perching.ts), and from when on there may be the next. */
+  perch: Perch | null;
+  rideAt: number;
   /** What they are locked in, or about to be (cage.ts). */
   cage: Cage | null;
   /** Something sudden that they look at. */
@@ -71,7 +80,7 @@ export interface Company {
 
 export function newCompany(pets: Pet[]): Company {
   const by = { seed: pets[0]?.seed ?? 0 };
-  return { pets, t: 0, meetings: [], bonds: new Map(), aloneUntil: new Map(), groupAt: FIRST_GROUP_AFTER, borrowAt: wantsOthersIn(by), surprise: null, surpriseAt: pickBetween(by, FIRST_SURPRISE.least, FIRST_SURPRISE.most), seen: [], cage: null, alarm: null, alarmAt: -Infinity, hearing: newHearing(), held: [], seed: by.seed };
+  return { pets, t: 0, meetings: [], bonds: new Map(), aloneUntil: new Map(), groupAt: FIRST_GROUP_AFTER, borrowAt: wantsOthersIn(by), surprise: null, place: null, surpriseAt: pickBetween(by, FIRST_SURPRISE.least, FIRST_SURPRISE.most), seen: [], perch: null, rideAt: FIRST_RIDE_AFTER, cage: null, alarm: null, alarmAt: -Infinity, hearing: newHearing(), held: [], seed: by.seed };
 }
 
 /** Seconds between two looks at who is near whom. */
@@ -88,6 +97,8 @@ const MOST_ALONE = 12;
 const FIRST_GROUP_AFTER = 45;
 const LEAST_BETWEEN_GROUPS = 170;
 const MOST_BETWEEN_GROUPS = 340;
+/** They have to know each other before one sits on the other. */
+const FIRST_RIDE_AFTER = 40;
 /** This long nothing else begins, so that everybody is free; then it was not to be. */
 const GATHERS_FOR = 25;
 /** From this many on they are a group. */
@@ -114,9 +125,28 @@ export function stepCompany(company: Company, outside: World): void {
     endSurprise(company);
     company.alarm = null;
     if (pets.length > 1) walkInLine(company);
-  } else if (!isCatching(company.cage) && !beSurprised(company, world) && !beAlarmed(company, world) && !beScared(company, world) && pets.length > 1) liveTogether(company, world);
-  for (const pet of pets) stepPet(pet, roomOfPet(pet, world), roomRoundWool(pet, roomOfWool(pet, company.cage, outside)));
+  }
+  const isCalm = !world.depth && !isCatching(company.cage) && !beSurprised(company, world) && !beAlarmed(company, world) && !beScared(company, world);
+  if (isCalm && pets.length > 1) liveTogether(company, world);
+  ride(company, world, !isCalm);
+  for (const pet of pets) stepPet(pet, roomWithSeat(company.perch, pet, roomOfPet(pet, world)), roomRoundWool(pet, roomOfWool(pet, company.cage, outside)));
+  if (!world.depth) moveToys(pets);
   company.t += STEP;
+}
+
+/** One of them on the back of another one, if it has wings and there is nothing better to do. */
+function ride(company: Company, world: World, isDisturbed: boolean): void {
+  const { perch, pets } = company;
+  if (perch) {
+    if (pets.includes(perch.rider) && pets.includes(perch.host)) {
+      if (stepPerch(perch, world, isDisturbed)) return;
+    } else endPerch(perch);
+    company.perch = null;
+    company.rideAt = company.t + nextRide(company);
+  } else if (!isDisturbed && company.t > company.rideAt) {
+    company.rideAt = company.t + TRIES_AGAIN_IN;
+    company.perch = findPerch(pets, world);
+  }
 }
 
 /** While it comes down for them there is nothing else. */
@@ -184,7 +214,7 @@ function beSurprised(company: Company, world: World): boolean {
   // Nothing large enough to surprise all of them fits through the bars, and one horror at a time is enough.
   if (company.cage || (company.hearing.horror && !company.surprise)) return false;
   if (!company.surprise && company.t >= company.surpriseAt + (hasMusic(company) ? WAITS_FOR_MUSIC : 0)) surprise(company, world);
-  if (company.surprise && stepSurprise(company.surprise, company.pets, world, company)) endSurprise(company);
+  if (company.surprise && stepSurprise(company.surprise, castAt(company.place, company.pets), worldAt(company.place, world), company)) endSurprise(company);
   return company.surprise !== null;
 }
 
@@ -194,7 +224,8 @@ export function surprise(company: Company, world: World, name?: SurpriseName): v
   company.surpriseAt = company.t + pickBetween(company, BETWEEN_SURPRISES.least, BETWEEN_SURPRISES.most);
   if (company.pets.some(({ mood }) => mood === "calling")) return;
   const next = name ?? pickSurprise(company.seen, company);
-  company.surprise = newSurprise(next, company.pets, world, company);
+  const place = (company.place = pickPlace(company.pets, world));
+  company.surprise = newSurprise(next, castAt(place, company.pets), worldAt(place, world), company);
   if (!company.surprise) {
     // Nobody is free for it: soon, then.
     company.surpriseAt = company.t + TRIES_AGAIN_IN;
@@ -207,7 +238,7 @@ export function surprise(company: Company, world: World, name?: SurpriseName): v
 
 function endSurprise(company: Company): void {
   if (!company.surprise) return;
-  company.surprise = null;
+  company.surprise = company.place = null;
   for (const pet of company.pets) pet.goal = null;
 }
 
@@ -390,7 +421,7 @@ function walkInLine(company: Company): void {
   company.pets.slice(1).forEach((pet, i) => {
     const ahead = company.pets[i]!;
     const [dx, dz] = [pet.point.x - ahead.x, pet.point.z - ahead.z];
-    const far = Math.hypot(dx, dz) || 1;
+    const far = hypot(dx, dz) || 1;
     const gap = (IN_LINE * (pet.size + ahead.size)) / 2;
     if (far > gap) movePoint(pet, { x: ahead.x + (dx / far) * gap, z: ahead.z + (dz / far) * gap });
   });

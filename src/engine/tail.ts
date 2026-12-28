@@ -29,7 +29,7 @@ export function tailJoints(pet: Pet, hips: Vec): Vec[] {
   const { tail, girth } = bodyOf(pet);
   const { tailRoot, tailMid, tailTip, wrap } = pet.pose;
   const forward = forwardOf(pet);
-  const joints = [add(add(hips, forward, -3.6 * girth), UP, 1.7 * girth)];
+  const joints = [add(add(hips, forward, tail.root[0] * girth), UP, tail.root[1] * girth)];
   const { hangingTail } = pet;
   const lifts: Vec = [tailRoot.at, tailMid.at, tailTip.at].map((lift, i) => mix(mix(lift, tail.shape[i]!, tail.keeps), tail.hangs?.[i] ?? 0, hangingTail?.up.at ?? 0)) as Vec;
   for (let i = 1; i < TAIL_BONES; i++) {

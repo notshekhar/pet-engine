@@ -22,6 +22,12 @@ const SOUNDS: readonly (readonly [begins: RegExp, call: CallName])[] = [
   [/^(hum+|m+$)/, "hum"],
   [/^(to+t|pra+h)/, "trumpet"],
   [/^oi+n/, "oink"],
+  [/^chi+k|^chk/, "chatter"],
+  [/^h?oo+m/, "hum"],
+  [/^krr/, "chitter"],
+  [/^wheep/, "whistle"],
+  [/^(gr+o+nk|grk)/, "bellow"],
+  [/^puh/, "chuff"],
   [/^(squee|whee)/, "squeal"],
   [/^(ba+$|meh)/, "bleat"],
   [/^chr/, "chitter"],
@@ -34,7 +40,7 @@ const SOUNDS: readonly (readonly [begins: RegExp, call: CallName])[] = [
 /** Higher or lower than the others that call like it. */
 const PITCH: Partial<Record<PetKind, number>> = {
   ginger: 0.95, siamese: 0.86, tuxedo: 1.04, calico: 1.1, british: 0.84, persian: 0.92, munchkin: 1.2,
-  shiba: 1.12, dachshund: 1.05, corgi: 0.94, wolf: 0.8, "red-panda": 1.15, panda: 0.85, tiger: 0.92, panther: 1.08, zebra: 1.2, giraffe: 0.85, rat: 1.1,
+  shiba: 1.12, dachshund: 1.05, corgi: 0.94, wolf: 0.8, "red-panda": 1.15, panda: 0.85, tiger: 0.92, panther: 1.08, zebra: 1.2, giraffe: 0.85, rat: 1.1, capybara: 0.8, tortoise: 1.5, gecko: 1.5, strider: 0.6, crestfox: 1.25, "thala-lizard": 1.35, "thala-glider": 1.15, "oren-elder": 0.7, quiet: 1.9,
 };
 
 export interface Utterance {

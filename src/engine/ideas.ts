@@ -31,7 +31,8 @@ import { ROUTINES } from "./sounds/routines";
 import { TALKED_TO, talkIdeas } from "./sounds/talk";
 import { SPORTS } from "./sports";
 import { nextStory } from "./stories";
-import { type Surface, type World, homeIn, roomOf, surfaceAt } from "./surfaces";
+import { type Surface, type World, roomOf, surfaceAt } from "./surfaces";
+import { homeOf } from "./screens";
 import { SURPRISED } from "./surprises/acts";
 import { TOGETHER } from "./together";
 import { TRICKS } from "./tricks";
@@ -39,9 +40,10 @@ import { UPRIGHT_TRICKS } from "./upright";
 import { appetiteOf, isNight, remember } from "./variety";
 import { clamp } from "./vectors";
 import { WILD_TRICKS } from "./wild";
+import { PLANET_TRICKS } from "./planetTricks";
 import { ZOO_TRICKS } from "./zooTricks";
 
-const ACTS: Record<ActionName, Act> = { ...CALM_ACTIONS, ...GAMES, ...UP_HIGH, ...MOODS, ...TRICKS, ...UPRIGHT_TRICKS, ...HUNTS, ...BOX_GAMES, ...SPORTS, ...CAT_TRICKS, ...DOG_TRICKS, ...WILD_TRICKS, ...ZOO_TRICKS, ...TOGETHER, ...SURPRISED, ...LOCKED_IN, ...HEARD, ...DANCES, ...ROUTINES, ...TALKED_TO, ...EATS, flinch: jump, pastime, bubbles, follow: followPointer };
+const ACTS: Record<ActionName, Act> = { ...CALM_ACTIONS, ...GAMES, ...UP_HIGH, ...MOODS, ...TRICKS, ...UPRIGHT_TRICKS, ...HUNTS, ...BOX_GAMES, ...SPORTS, ...CAT_TRICKS, ...DOG_TRICKS, ...WILD_TRICKS, ...ZOO_TRICKS, ...PLANET_TRICKS, ...TOGETHER, ...SURPRISED, ...LOCKED_IN, ...HEARD, ...DANCES, ...ROUTINES, ...TALKED_TO, ...EATS, flinch: jump, pastime, bubbles, follow: followPointer };
 
 /** `weight`: how likely it is, against the others. */
 type Idea = readonly [name: string, weight: number, plan: () => readonly Plan[]];
@@ -115,7 +117,7 @@ const howMuchBetter = (pet: Pet, here: Surface | undefined, there: Surface): num
 /** Out on a visit it soon goes home again, with its wool if that is near. At home it goes out now and then. */
 function visitingIdeas(pet: Pet, world: World): CommonIdea[] {
   const others = otherSurfaces(pet, world);
-  const home = homeIn(world.surfaces);
+  const home = homeOf(pet, world);
   const here = surfaceAt(world.surfaces, pet.x, pet.floor);
   const canGoHome = home !== undefined && others.includes(home);
   const to = canGoHome ? home : others[Math.floor(chance(pet) * others.length)];
@@ -225,7 +227,7 @@ function reconsider(pet: Pet, world: World): void {
 
 /** The Dock is there again: whatever it was up to somewhere else, it goes home, with its wool if that is near. */
 export function callHome(pet: Pet, world: World): void {
-  const home = homeIn(world.surfaces);
+  const home = homeOf(pet, world);
   if (!home || !isItself(pet)) return;
   // In the middle of a jump it lands first.
   const lands = pet.inAir ? pet.plan.slice(0, 1) : [];

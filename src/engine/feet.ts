@@ -4,10 +4,10 @@ import { farFromHome, homeOf } from "./frame";
 import type { Gait } from "./gaits";
 import type { Leg, Pet, Want } from "./pet";
 import { STEP } from "./skeleton";
-import { type Vec, add, between, fraction, minus, mix, size, smooth } from "./vectors";
+import { type Vec, add, between, fraction, hypot, minus, mix, size, smooth } from "./vectors";
 
 export function stepFeet(pet: Pet, gait: Gait, want: Want): void {
-  const isMoving = Math.hypot(pet.vx, pet.vz) > 3;
+  const isMoving = hypot(pet.vx, pet.vz) > 3;
   const isBusy = isMoving || pet.legs.some((leg, i) => leg.mode === "swing" || farFromHome(pet, i) > 1.3);
   const strides = isMoving ? gait.strides : 2.6;
   if (isBusy) pet.stride += strides * STEP;
@@ -67,7 +67,7 @@ const LEG_REACHES = 7.5;
 export function skid(pet: Pet, leg: Leg, index: number, reach: number): void {
   const home = homeOf(pet, index);
   const off = minus(leg.at, home);
-  const far = Math.hypot(off[0], off[2]);
+  const far = hypot(off[0], off[2]);
   if (far < reach) return;
   const slid = add(leg.at, [pet.vx, 0, pet.vz], STEP);
   leg.at = between(slid, [home[0] + (off[0] / far) * reach, leg.at[1], home[2] + (off[2] / far) * reach], 0.12);

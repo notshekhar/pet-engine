@@ -5,14 +5,15 @@ import { farFromHome } from "./frame";
 import type { Gait } from "./gaits";
 import { SPRINGS, isStiff } from "./limbs";
 import { type Pet, type Spot, type Want, chase } from "./pet";
+import { sinksWith } from "./gliding";
 import { GRAVITY, LEG, STEP } from "./skeleton";
 import { STRIDES } from "./strides";
-import { type Surface, type World, surfaceUnder } from "./surfaces";
-import { clamp, during, fraction, nearestTurn } from "./vectors";
+import { type Surface, type World, besideBoxes, surfaceUnder } from "./surfaces";
+import { clamp, during, fraction, hypot, nearestTurn } from "./vectors";
 
 export function swayBody(pet: Pet, want: Want): void {
   const { sways } = STRIDES[bodyOf(pet).stride];
-  const isStepping = Math.hypot(pet.vx, pet.vz) > 3 || want.isTreading;
+  const isStepping = hypot(pet.vx, pet.vz) > 3 || want.isTreading;
   for (const front of [true, false]) {
     const down = LEG.filter((leg, i) => leg.front === front && pet.legs[i]!.mode === "down");
     const lean = isStepping && down.length === 1 ? down[0]!.side * 1.5 * sways : 0;
@@ -24,7 +25,7 @@ export function swayBody(pet: Pet, want: Want): void {
 export function bobHead(pet: Pet): void {
   const { head: { height }, chest, stride } = pet;
   const { nods } = STRIDES[bodyOf(pet).stride];
-  const steps = pet.inAir ? 0 : during(Math.hypot(pet.vx, pet.vz), 6, 18);
+  const steps = pet.inAir ? 0 : during(hypot(pet.vx, pet.vz), 6, 18);
   const goal = chest.y + Math.sin(stride * Math.PI * 4) * nods * steps;
   height.v += ((goal - height.at) * 17 ** 2 - 2 * 0.42 * 17 * (height.v - chest.vy)) * STEP;
   height.at = clamp(height.at + height.v * STEP, chest.y - 2.6, chest.y + 2.6);
@@ -32,16 +33,22 @@ export function bobHead(pet: Pet): void {
 
 const isOnFloor = (pet: Pet, surfaces: readonly Surface[]): boolean => surfaces.some((surface) => Math.abs(surface.y - pet.floor) < 0.6 && pet.x >= surface.from - 6 && pet.x <= surface.to + 6);
 
-/** What has to be over a surface to come down on it. On the way up that is its paws too, or they would be pulled up through it. */
+/** On the way down its paws may already hang this far below what it lands on, in cm: they are pulled up onto it. */
+const HANGS_BELOW = 6;
+
+/**
+ * What has to be over a surface to come down on it. That is its paws too, or they would be pulled up through it. Falling they
+ * reach down, and may be a little lower: but one that has a paw on the floor under a shelf has landed there, not on the shelf.
+ */
 function lowestInAir({ hip, chest, legs }: Pet): number {
-  const body = Math.min(hip.y, chest.y);
-  return hip.vy + chest.vy > 0 ? Math.min(body, ...legs.map(({ at }) => at[1])) : body;
+  const paws = Math.min(...legs.map(({ at }) => at[1]));
+  return Math.min(hip.y, chest.y, hip.vy + chest.vy > 0 ? paws : paws + HANGS_BELOW);
 }
 
 export function findFloor(pet: Pet, surfaces: readonly Surface[]): void {
   if (!pet.inAir && !isOnFloor(pet, surfaces)) leaveFloor(pet);
   if (!pet.inAir) return;
-  const under = surfaceUnder(surfaces, pet.x, lowestInAir(pet));
+  const under = surfaceUnder(besideBoxes(surfaces), pet.x, lowestInAir(pet));
   // Its body may dip below the edge as it lands: what is right under it stays its floor.
   if (under && (under.y > pet.floor || !isOnFloor(pet, surfaces)) && under.y !== pet.floor) {
     pet.floor = under.y;
@@ -69,7 +76,8 @@ export function moveBody(pet: Pet, want: Want, world: World): void {
   pet.z += pet.vz * STEP;
   if (pet.x < world.left + 8 || pet.x > world.right - 8) {
     pet.x = clamp(pet.x, world.left + 8, world.right - 8);
-    pet.vx *= -0.35;
+    // Up to a screen whose bottom is higher it jumps along the edge, and goes on when it is over it.
+    if (!world.screens || !pet.inAir) pet.vx *= -0.35;
   }
   const { depth } = world;
   if (depth) pet.z = clamp(pet.z, 4, depth);
@@ -92,13 +100,13 @@ const BRAKES = 1400;
 /** Goes after a point on the floor, front paw first. It has weight: it speeds up and brakes, and turns as it goes. */
 function followPoint(pet: Pet, point: Spot): void {
   const [dx, dz] = [point.x - pet.x, point.z - pet.z];
-  const far = Math.hypot(dx, dz) || 1;
+  const far = hypot(dx, dz) || 1;
   const { reach } = bodyOf(pet);
   // Too near is also wrong: it backs off until the paw fits.
   const left = far - reach;
   const goal = left > 0 ? Math.min(TOP_SPEED, Math.sqrt(2 * BRAKES * left) * 0.8, left / 0.09) : Math.min(0, (far - reach * 0.6) * 5);
   const [cx, cz] = [(dx / far) * goal - pet.vx, (dz / far) * goal - pet.vz];
-  const share = Math.min(1, ((goal < Math.hypot(pet.vx, pet.vz) ? BRAKES * 1.6 : SPEEDS_UP) * STEP) / (Math.hypot(cx, cz) || 1));
+  const share = Math.min(1, ((goal < hypot(pet.vx, pet.vz) ? BRAKES * 1.6 : SPEEDS_UP) * STEP) / (hypot(cx, cz) || 1));
   pet.vx += cx * share;
   pet.vz += cz * share;
   if (far > reach * 0.5) pet.yawGoal = nearestTurn(pet.yaw, Math.atan2(dz, dx));
@@ -109,7 +117,7 @@ function settleAt(pet: Pet, point: Spot): void {
   pet.yawGoal = nearestTurn(pet.yaw, Math.PI / 2 + (Math.cos(pet.yaw) > 0 ? -0.65 : 0.65));
   const reach = bodyOf(pet).reach * 0.68;
   const [dx, dz] = [point.x - Math.cos(pet.yawGoal) * reach - pet.x, point.z - Math.sin(pet.yawGoal) * reach - pet.z];
-  const speed = Math.min(1, 75 / (Math.hypot(dx, dz) * 7 || 1)) * 7;
+  const speed = Math.min(1, 75 / (hypot(dx, dz) * 7 || 1)) * 7;
   const share = 14 * STEP;
   pet.vx += (dx * speed - pet.vx) * share;
   pet.vz += (dz * speed - pet.vz) * share;
@@ -177,7 +185,7 @@ export function holdUp(pet: Pet, front: boolean, gait: Gait, want: Want): void {
     // Legs that were pressed together stand up again. They do not throw the body into the air.
     if (isStiff(limbs) && !isGalloping && push > 0) push = Math.min(push, Math.max(0, Math.sqrt(2 * GRAVITY * Math.max(0, goal - body.y)) - body.vy) / STEP);
   }
-  body.vy += push * STEP;
+  body.vy = sinksWith(pet, body.vy + push * STEP);
   body.y += body.vy * STEP;
   const lowest = pet.floor + lies;
   if (body.y < lowest) {

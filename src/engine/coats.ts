@@ -36,6 +36,13 @@ export interface Coat {
   readonly nose: string;
   /** Two of them on the end of the snout in this ink, and no button of a nose. */
   readonly nostrils?: string;
+  /** Hairs that hang from under its nose. */
+  readonly whiskers?: string;
+  readonly tendrils?: string;
+  /** The light on the robot that carries it, as `r g b`. */
+  readonly lamp?: string;
+  /** Its wings let the light through: at the shoulder, and at the tips. */
+  readonly wings?: readonly [string, string];
   readonly snout?: number;
   /** One tone, or one for each ear. */
   readonly ears?: number | readonly [number, number];
@@ -49,6 +56,9 @@ export interface Coat {
   readonly bands?: readonly number[];
   readonly mane?: number;
   readonly horns?: number;
+  /** What is on its body is then painted on its shell. */
+  readonly shell?: number;
+  readonly disc?: number;
   readonly tail?: (bone: number) => number;
   /** `[ahead, up, side]` from the middle of the skull. */
   readonly onHead?: readonly Mark[];

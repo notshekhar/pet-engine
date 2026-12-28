@@ -45,6 +45,8 @@ export const POSES = {
   leap: { hip: 10, chest: 10.3, front: 3, hind: -3, headOut: 5.6, headUp: 5.6, tailRoot: 0.3, tailMid: 0.1, tailTip: 0.5, wrap: 0, arch: -0.2, shift: 0 },
   /** Its front legs take the landing. */
   land: { hip: 8.6, chest: 6.6, front: 2.4, hind: 0.4, headOut: 4.8, headUp: 6.2, tailRoot: 0.8, tailMid: 1, tailTip: 1.2, wrap: 0, arch: 0.6, shift: 0 },
+  /** Under its own roof: all that is left to see is a shell, and two eyes. */
+  tuck: { hip: 4.2, chest: 4.2, front: -0.6, hind: 1.4, headOut: 0.6, headUp: 0.2, tailRoot: -0.4, tailMid: 0, tailTip: 0.05, wrap: 0, arch: 0.3, shift: 0 },
   /** Up on its hind legs, with its weight over its feet: back upright, forepaws off the floor, tail behind it to lean on. */
   rear: { hip: 8.6, chest: 19.2, front: 1, hind: 3.2, headOut: 1.3, headUp: 7.4, tailRoot: -0.5, tailMid: -0.1, tailTip: 0.2, wrap: 0, arch: 0.2, shift: -2.6 },
   /** Straight from its shoulders to its heels. */
@@ -57,6 +59,8 @@ export const POSES = {
   brace: { hip: 9.3, chest: 9, front: 3, hind: 0.4, headOut: 5, headUp: 6, tailRoot: 0.55, tailMid: 1.5, tailTip: 2, wrap: 0, arch: 0.4, shift: -0.6 },
   /** As tall as it gets: what is that over there? */
   alert: { hip: 10, chest: 10.5, front: 1.6, hind: -0.4, headOut: 2.9, headUp: 8.6, tailRoot: 0.8, tailMid: 1.5, tailTip: 1.8, wrap: 0, arch: 0.2, shift: 0 },
+  /** The same for one with a neck like a periscope: only that goes up. */
+  crane: { hip: 9.6, chest: 10.2, front: 1.6, hind: -0.4, headOut: 1.6, headUp: 8.6, tailRoot: 0.5, tailMid: 1.2, tailTip: 1.6, wrap: 0, arch: 0.2, shift: 0 },
   /** Its head hangs, because it is sad, or because somebody scratches it just there. */
   droop: { hip: 9.8, chest: 10, front: 1.6, hind: -0.7, headOut: 4.4, headUp: 1.6, tailRoot: 0.4, tailMid: 1.4, tailTip: 1.9, wrap: 0, arch: 0.4, shift: 0 },
   /** Asleep on its feet. */

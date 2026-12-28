@@ -69,6 +69,8 @@ export interface Want {
   isHappy?: boolean;
   isAfraid?: boolean;
   isTreading?: boolean;
+  /** How far its wings are open, from 0 to 1. In the air it opens them anyway. */
+  wings?: number;
   paws?: { readonly leg: number; readonly to: Vec; readonly quick?: number }[];
   /** Goes after this point, front paw first. */
   tow?: Spot;
@@ -86,11 +88,12 @@ export type ActionName =
   | "binky" | "thump" | "washFace" | "listen" | "cackle" | "armsUp"
   | "bubbles" | "box" | "hide" | "juggle" | "tumble" | "pushUps" | "hello" | "sniff"
   | "goForIt" | "tug" | "munch" | "beg" | "swat" | "stare" | "drip" | "shakeOff" | "pastime" | "rattle"
-  | "graze" | "roar" | "prance" | "trumpet" | "nibble"
+  | "graze" | "roar" | "prance" | "trumpet" | "nibble" | "nodOff" | "tuck"
   | "hark" | "cower" | "coverEyes" | "howl" | "watch" | "reply"
   | "strut" | "whirl" | "pogo" | "sing" | "stomp" | "drum" | "statue" | "moonwalk" | "listenIn" | "nodAlong"
   | "waitFor" | "meetUp" | "nuzzle" | "lickFriend" | "holdOut" | "chaseFriend" | "tagAlong" | "tag" | "duck" | "boo" | "startle"
-  | "flinch" | "browse" | "chewCud";
+  | "flinch" | "browse" | "chewCud"
+  | "crane" | "tasteAir" | "tasteFriend" | "airWings" | "perch" | "knockGround" | "forgetFoot" | "backtrack" | "notHere" | "feelFriend" | "scan" | "scanFriend" | "float";
 
 /** One thing on its plan, with what it has to remember while it does it. */
 export interface Action {
@@ -156,7 +159,12 @@ export interface Loose {
   touched: number;
   t: number;
   kick: Spring;
-  level: number;
+  /** How far its head and legs are pulled in under its shell, from 0 to 1. */
+  tuck: Spring;
+  /** How far it has given in to hanging from a hand, from 0 to 1. */
+  slack: Spring;
+  /** How its head is turned. */
+  head: Axes;
   /** After it hit a wall: the seconds until its muscles pull again, and the way off that wall. */
   stun: { left: number; off: Vec };
   /** The step in which the wind last had it (surprises/wind.ts). */
@@ -177,6 +185,7 @@ export interface Wool {
   vx: number;
   vy: number;
   vz: number;
+  /** How fast its skin goes round, along x and towards you, in cm a second: as fast as it moves when it rolls. */
   spin: [number, number];
   /** Where the thread leaves the ball. */
   out: Vec;
@@ -259,6 +268,8 @@ export interface Pet {
   readonly pupil: Spring;
   readonly gaze: { x: Spring; y: Spring };
   readonly mouth: Spring;
+  /** How far its wings are open, for those that have some. */
+  readonly wings: Spring;
   blinkAt: number;
   purr: number;
   isHappy: boolean;
@@ -269,7 +280,7 @@ export interface Pet {
   before: Vec[];
   loose: Loose | null;
   /** What is left between how it landed and how it wants to stand. */
-  ease: { t: number; off: Vec[] } | null;
+  ease: { t: number; readonly lasts: number; off: Vec[] } | null;
   hold: Hold | null;
   /** Rolled up into a ball. */
   curl: Spring;
@@ -315,6 +326,8 @@ export interface Pet {
   prop: Prop | null;
   /** The one it does something with right now. */
   mate: Mate | null;
+  /** It sits on somebody's back, or somebody sits on its own (perching.ts). */
+  isPerched: boolean;
   /** Where all the others are. */
   others: readonly Neighbour[];
   goal: Goal | null;

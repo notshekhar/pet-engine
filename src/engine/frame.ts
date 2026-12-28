@@ -1,9 +1,11 @@
 /** Where the parts of the body are from its two weights, hips and chest. */
 import { bodyOf } from "./animals";
+import { pairOf } from "./bodies";
+import { LIMBS } from "./limbs";
 import type { Pet } from "./pet";
-import { CHEST, HEAD, LEG } from "./skeleton";
+import { CHEST, HEAD, HIP, LEG } from "./skeleton";
 import { STRIDES } from "./strides";
-import { type Vec, add, clamp, cross, during, minus, mix, unit } from "./vectors";
+import { type Vec, add, clamp, cross, during, hypot, minus, mix, unit } from "./vectors";
 
 export const forwardOf = (pet: Pet): Vec => [Math.cos(pet.yaw), 0, Math.sin(pet.yaw)];
 
@@ -22,6 +24,13 @@ export function girdleAt(pet: Pet, front: boolean): Vec {
 /** The body leans over the feet that carry it, so a walking pet waddles. The feet themselves aim from the unswayed body. */
 export const bodyAt = (pet: Pet, front: boolean): Vec => add(girdleAt(pet, front), sideOf(pet), (front ? pet.sway.front : pet.sway.hind).at);
 
+/** Along its back, up from it, and to its right. Tumbling through the air its sides are where it has turned them. */
+export function bodyWays(pet: Pet): { ahead: Vec; up: Vec; side: Vec } {
+  const ahead = unit(minus(pet.joints[CHEST]!, pet.joints[HIP]!));
+  const side = pet.loose ? pet.loose.turned[2] : sideOf(pet);
+  return { ahead, up: cross(side, ahead), side };
+}
+
 /** Along the neck from the chest to the head, and to the back of it, where a mane grows. */
 export function neckWays({ joints, yaw }: Pet): { along: Vec; back: Vec } {
   const along = unit(minus(joints[HEAD]!, joints[CHEST]!));
@@ -29,18 +38,19 @@ export function neckWays({ joints, yaw }: Pet): { along: Vec; back: Vec } {
 }
 
 /** How far apart left and right are: many put their feet more in one line the faster they go. */
-const trackOf = (pet: Pet): number => mix(1, STRIDES[bodyOf(pet).stride].track, during(Math.hypot(pet.vx, pet.vz), 8, 26));
+const trackOf = (pet: Pet): number => mix(1, STRIDES[bodyOf(pet).stride].track, during(hypot(pet.vx, pet.vz), 8, 26));
 
 /** Where a foot belongs when nothing moves. */
 export function homeOf(pet: Pet, index: number): Vec {
   const { front, side } = LEG[index]!;
+  const { girth, limbs } = bodyOf(pet);
   const reach = (front ? pet.pose.front : pet.pose.hind).at;
-  const at = add(add(girdleAt(pet, front), forwardOf(pet), reach), sideOf(pet), side * 2.5 * bodyOf(pet).girth * trackOf(pet));
+  const at = add(add(girdleAt(pet, front), forwardOf(pet), reach), sideOf(pet), side * 2.5 * girth * LIMBS[limbs][pairOf(front)].spreads * trackOf(pet));
   at[1] = pet.floor;
   return at;
 }
 
 export const farFromHome = (pet: Pet, index: number): number => {
   const home = homeOf(pet, index);
-  return Math.hypot(pet.legs[index]!.at[0] - home[0], pet.legs[index]!.at[2] - home[2]);
+  return hypot(pet.legs[index]!.at[0] - home[0], pet.legs[index]!.at[2] - home[2]);
 };

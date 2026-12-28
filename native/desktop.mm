@@ -7,7 +7,7 @@
 // A Node-API addon. JS side: src/desktop/desktop.ts. Everything is
 // in points, from the top left of the main screen, as Electron counts them.
 //
-//   dock(): Box | null
+//   dock(): Box | null                                 null too while a full-screen app hides it
 //   windows(): { id, isOurs, app, floats, ...Box }[]   front to back; `app` is its process id,
 //                                                      `floats`: it stays in front of ordinary ones
 //   listen(onMouse: (kind: "tap" | "wheel", value: number) => void): void
@@ -23,6 +23,38 @@ static napi_value Told(napi_env env, CGRect box) {
   return BoxObject(env, box.origin.x, box.origin.y, box.size.width, box.size.height);
 }
 
+/** The kind of a space that an app has to itself, alone or beside another one. */
+static const int kFullScreenSpace = 4;
+/** What a display is called when all of them share their spaces: then a full-screen app has all of them. */
+static NSString* const kEveryDisplay = @"Main";
+
+/** Whether an app fills the display under this point. Its Dock is gone then, though it is still told where it was. The calls are in no header. */
+static bool IsFullScreenAt(CGPoint point) {
+  using Connection = int (*)();
+  using CopySpaces = CFArrayRef (*)(int);
+  static auto connection = reinterpret_cast<Connection>(dlsym(RTLD_DEFAULT, "CGSMainConnectionID"));
+  static auto copySpaces = reinterpret_cast<CopySpaces>(dlsym(RTLD_DEFAULT, "CGSCopyManagedDisplaySpaces"));
+  CGDirectDisplayID display = kCGNullDirectDisplay;
+  uint32_t count = 0;
+  if (!connection || !copySpaces || CGGetDisplaysWithPoint(point, 1, &display, &count) != kCGErrorSuccess || !count) return false;
+  CFUUIDRef uuid = CGDisplayCreateUUIDFromDisplayID(display);
+  if (!uuid) return false;
+  NSString* name = CFBridgingRelease(CFUUIDCreateString(nullptr, uuid));
+  CFRelease(uuid);
+  NSArray<NSDictionary*>* displays = CFBridgingRelease(copySpaces(connection()));
+  for (NSDictionary* one in displays) {
+    NSString* identifier = one[@"Display Identifier"];
+    if (![identifier isEqual:name] && ![identifier isEqual:kEveryDisplay]) continue;
+    return [one[@"Current Space"][@"type"] intValue] == kFullScreenSpace;
+  }
+  return false;
+}
+
+/** An app in front can put the Dock away without filling a space: games and slide shows do. */
+static bool IsPutAway() {
+  return (NSApp.currentSystemPresentationOptions & NSApplicationPresentationHideDock) != 0;
+}
+
 /** The Dock itself, not the strip of the screen it keeps free. The call is not in any header, so it may be gone one day. */
 static napi_value Dock(napi_env env, napi_callback_info) {
   using GetRect = void (*)(CGRect*);
@@ -30,10 +62,13 @@ static napi_value Dock(napi_env env, napi_callback_info) {
   static auto getRect = reinterpret_cast<GetRect>(dlsym(RTLD_DEFAULT, "CoreDockGetRect"));
   static auto getAutoHide = reinterpret_cast<GetAutoHide>(dlsym(RTLD_DEFAULT, "CoreDockGetAutoHideEnabled"));
   // One that hides itself is nothing to stand on.
-  if (!getRect || (getAutoHide && getAutoHide())) return Null(env);
-  CGRect box = CGRectZero;
-  getRect(&box);
-  return CGRectIsEmpty(box) ? Null(env) : Told(env, box);
+  if (!getRect || (getAutoHide && getAutoHide()) || IsPutAway()) return Null(env);
+  @autoreleasepool {
+    CGRect box = CGRectZero;
+    getRect(&box);
+    const bool isGone = CGRectIsEmpty(box) || IsFullScreenAt(CGPointMake(CGRectGetMidX(box), CGRectGetMidY(box)));
+    return isGone ? Null(env) : Told(env, box);
+  }
 }
 
 /** Popped-out videos and palettes float over ordinary windows. The Dock is over those, then come menus, and the pet's own window. */

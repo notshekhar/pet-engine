@@ -1,4 +1,4 @@
-/** Panda, red panda and raccoon: they have hands, or something like them, and sit on their behinds to use them. */
+/** Panda, red panda, raccoon and koala: they have hands, or something like them, and sit on their behinds to use them. */
 import type { Act } from "../actions";
 import { callsWith } from "../moods";
 import type { Pet, Want } from "../pet";
@@ -76,4 +76,33 @@ export const RACCOON: Manners = {
   mope: inTurn({ for: 1, looks: "you", says: "chrr.", face: { ears: 0.6 } }, { for: 3.4, pose: "loaf", turned: -0.5, face: { eyes: 0.4, ears: 0.6 } }),
   call: callsWith((pet, want, since) => { if (since > 0 && since < 1.4) hands(pet, want, () => [7, 1 + Math.sin(since * 12) * 1.2, 1.6]); }),
   groom: keepsOn(3.6, washesHands, 0.95),
+};
+
+/** Both arms round itself, for want of a tree. */
+const holdsOn: Moving = (want, _t, pet) => {
+  want.pose = "sit";
+  hands(pet, want, (leg) => [6.6, -1 + leg * 1.4, 0.2], 0.12);
+};
+
+/** By the time it has noticed, it is over. */
+export const KOALA: Manners = {
+  spook: inTurn(
+    { for: 0.9, pose: "sit", looks: "you", turned: 0.8, face: { eyes: 0.5 } },
+    { for: 1.6, looks: "there", says: "grk?", face: { eyes: 1.4, ears: -0.3 }, moves: holdsOn },
+    { for: 2, looks: "there", face: { eyes: 0.9, tilt: 0.24 }, moves: holdsOn },
+    { for: 1.6, says: "eh.", face: { eyes: 0.15, nod: -0.2 }, moves: holdsOn },
+  ),
+  flinch: inTurn({ for: 1, looks: "there", face: { eyes: 1.35, ears: -0.4 }, moves: holdsOn }),
+  startle: inTurn({ for: 0.4, kicks: 45, says: "GRONK?!", face: { eyes: 1.45, ears: -0.4 } }, { for: 1.8, looks: "there", face: { eyes: 1.25 }, moves: holdsOn }),
+  /** Holds on to you, and is asleep before you are done. */
+  purr: strokedWith((want, t, pet) => {
+    holdsOn(want, t, pet);
+    Object.assign(want, { nod: -0.1 - Math.min(0.2, t * 0.04), tilt: 0.2 + Math.sin(t * 1.1) * 0.16, ears: 0.2 });
+  }, 0.95),
+  /** One arm. Two would be a lot. */
+  cheer: inTurn({ for: 2.4, pose: "sit", looks: "you", turned: 1.05, says: "gronk!", face: { isHappy: true, eyes: 0.5, tilt: 0.2 }, moves: (want, t, pet) => { want.paws = [{ leg: 0, quick: 0.08, to: pawAt(pet, 0, [4.4, 4.6 + Math.sin(t * 6) * 1.4, 4]) }]; } }, { for: 1.2, pose: "sit", says: "phew", face: { eyes: 0.3 } }),
+  mope: inTurn({ for: 1, pose: "sit", looks: "you", says: "grk.", face: { eyes: 0.5, ears: 0.5 } }, { for: 3.8, turned: -0.6, face: { eyes: 0.2, nod: -0.3, ears: 0.5 }, moves: holdsOn }),
+  call: callsWith((_pet, want, since) => { if (since > 0 && since < 1.8) Object.assign(want, { pose: "sit", mouth: 0.4 + Math.sin(since * 9) * 0.25, nod: 0.3 }); }),
+  groom: keepsOn(4, scratchesBelly, 0.95),
+  cower: cowersWith({ pose: "sit" }, ["grk", "...", "eh?"]),
 };

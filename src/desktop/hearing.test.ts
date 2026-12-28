@@ -13,13 +13,13 @@ const window = (app: number, x: number, y: number, width: number, height: number
 describe("where a sound comes from", () => {
   const windows = [window(EDITOR, 0, 33, 1500, 900), window(BROWSER, 900, 133, 400, 300), window(BROWSER, 100, 133, 400, 300)];
   test("the front window of the app that plays it", () => {
-    expect(soundPlace(AREA, windows, [BROWSER], 0)).toEqual({ x: 1100, y: 250 });
+    expect(soundPlace([AREA], windows, [BROWSER], 0)).toEqual({ x: 1100, y: 250 });
   });
   test("in it, the side that is louder", () => {
-    expect(soundPlace(AREA, windows, [BROWSER], -0.5).x).toBe(1000);
+    expect(soundPlace([AREA], windows, [BROWSER], -0.5).x).toBe(1000);
   });
   test("from above when the app has no window here", () => {
-    const { x, y } = soundPlace(AREA, windows, [99], 0.5);
+    const { x, y } = soundPlace([AREA], windows, [99], 0.5);
     expect(x).toBe(1125);
     expect(y).toBeLessThan(AREA.height / 2);
   });
@@ -50,7 +50,7 @@ describe("listening along", () => {
   const setUp = (): { ears: FakeEars; hearing: Hearing; told: PetSound[] } => {
     const ears = new FakeEars();
     const told: PetSound[] = [];
-    return { ears, told, hearing: new Hearing({ ears, area: () => AREA, windows: () => [window(BROWSER, 900, 133, 400, 300)], tell: (sound) => told.push(sound) }) };
+    return { ears, told, hearing: new Hearing({ ears, areas: () => [AREA], windows: () => [window(BROWSER, 900, 133, 400, 300)], tell: (sound) => told.push(sound) }) };
   };
 
   test("only while something plays, and never when it is off", () => {

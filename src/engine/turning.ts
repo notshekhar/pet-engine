@@ -24,6 +24,12 @@ export function turnBetween(from: Axes, to: Axes): Vec {
   return size(axle) < 1e-3 ? (cos > 0 ? [0, 0, 0] : scaled(from[0], Math.PI)) : scaled(unit(axle), angle);
 }
 
+/** Turns one set of axes towards another, by no more than `most` radians. */
+export function turnTowards(from: Axes, to: Axes, most: number): Axes {
+  const by = turnBetween(from, to);
+  return turnAxes(from, scaled(by, Math.min(1, most / (size(by) || 1))));
+}
+
 /** Looking along `yaw` with the nose down by `dip`. */
 export function axesOf(yaw: number, dip: number): Axes {
   const ahead: Vec = [Math.cos(yaw) * Math.cos(dip), -Math.sin(dip), Math.sin(yaw) * Math.cos(dip)];

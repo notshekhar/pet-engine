@@ -8,8 +8,12 @@ import { type Vec, during } from "../../engine/vectors";
 import { type Camera, look } from "../camera";
 import type { Parts } from "../sticker";
 import { sticker } from "../sticker";
+import { CAMPFIRE } from "./campfire";
+import { FISHING } from "./fishing";
 import { BOOK, COFFEE, GUITAR, PAINTING, PLANT } from "./indoors";
-import { CAMPFIRE, FISHING, SKATEBOARD, SUNBATHE, TELESCOPE } from "./outdoors";
+import { BATH, TREE } from "./own";
+import { BLUE_FLOWER, WET_FIRE } from "./planets";
+import { SKATEBOARD, SUNBATHE, TELESCOPE } from "./outdoors";
 
 type Point = readonly [x: number, y: number];
 
@@ -33,7 +37,7 @@ export interface Drawing {
 
 const DRAWINGS: Record<PastimeName, Drawing> = {
   skateboard: SKATEBOARD, fishing: FISHING, campfire: CAMPFIRE, telescope: TELESCOPE, sunbathe: SUNBATHE,
-  guitar: GUITAR, book: BOOK, plant: PLANT, painting: PAINTING, coffee: COFFEE,
+  guitar: GUITAR, book: BOOK, plant: PLANT, painting: PAINTING, coffee: COFFEE, bath: BATH, tree: TREE, blueFlower: BLUE_FLOWER, wetFire: WET_FIRE,
 };
 
 function momentOf(ink: CanvasRenderingContext2D, pet: Pet, prop: Prop, camera: Camera): Moment {

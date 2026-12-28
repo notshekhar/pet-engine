@@ -10,6 +10,7 @@ import { GRAVITY, LEG } from "./skeleton";
 import { type World, jumpTo, roomOf } from "./surfaces";
 import { woolSize } from "./thread";
 import { hitWool } from "./wool";
+import { hypot } from "./vectors";
 
 /** Finds the way to another surface, and puts it on the plan: over to where the jump starts, and then the jump. */
 const travel: Act = (pet, action, _want, world) => {
@@ -86,7 +87,7 @@ const play: Act = (pet, action, want, world) => {
   if (!action.isDone) want.paws = [{ leg, to: [wool.x + way * 3, wool.y - paw + 1, wool.z] }];
   // Where the paw really is: a leg is only so long, however far it reaches.
   const [x, y] = pet.joints[LEG[leg]!.first + 3]!;
-  if (!action.isDone && Math.hypot(x - wool.x, y - wool.y) < woolSize(wool) + paw) {
+  if (!action.isDone && hypot(x - wool.x, y - wool.y) < woolSize(wool) + paw) {
     action.isDone = true;
     hitWool(pet, way, world);
   }

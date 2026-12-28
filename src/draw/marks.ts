@@ -9,7 +9,7 @@ import { type Camera, facingUs } from "./camera";
 
 export interface PlacedMark {
   /** The group of shapes it is painted on. */
-  readonly group: "head" | "body" | `leg${number}`;
+  readonly group: "head" | "body" | "shell" | `leg${number}`;
   readonly from: Vec;
   readonly to: Vec;
   readonly wide: number;
@@ -43,13 +43,13 @@ function headMarks(pet: Pet, mark: Mark, camera: Camera): PlacedMark[] {
 
 function bodyMarks(pet: Pet, mark: Mark, camera: Camera): PlacedMark[] {
   const [hips, middle, chest] = [pet.joints[HIP]!, pet.joints[MIDDLE]!, pet.joints[CHEST]!];
-  const { girth, spine } = bodyOf(pet);
+  const { girth, spine, shell } = bodyOf(pet);
   const along = unit(minus(chest, hips));
   const side = sideOf(pet);
   const back = unit(cross(cross(along, UP), along));
   const turn: Turn = ([part, high, across], way) => add(add(scaled(along, Math.max(0, part - 1) * spine), back, high * girth), side, across * way * girth);
   const onSpine = (part: number): Vec => (part < 0.5 ? between(hips, middle, part * 2) : between(middle, chest, Math.min(1, part * 2 - 1)));
-  return seenEnds(mark, turn, camera).map(([a, b]) => ({ group: "body", from: add(onSpine(mark.from[0]), a), to: add(onSpine(mark.to[0]), b), ...paintOf(mark) }));
+  return seenEnds(mark, turn, camera).map(([a, b]) => ({ group: shell ? "shell" : "body", from: add(onSpine(mark.from[0]), a), to: add(onSpine(mark.to[0]), b), ...paintOf(mark) }));
 }
 
 function neckMarks(pet: Pet, mark: Mark, camera: Camera): PlacedMark[] {

@@ -1,6 +1,7 @@
 /** Shaken too hard: it spins, falls over and has to come round. */
 import { sideOf } from "./frame";
-import { goLoose, kickOff } from "./loose";
+import { goLoose } from "./loose";
+import { kickOff } from "./righting";
 import type { Pet } from "./pet";
 import { STEP } from "./skeleton";
 import { add } from "./vectors";

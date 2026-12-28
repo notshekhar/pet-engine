@@ -10,6 +10,7 @@ import { type Vec, scaled } from "./vectors";
 /** The room as something sees it for which a cm is `by` times as long. */
 const worldIn = (world: World, by: number): World => ({
   ...world, left: world.left * by, right: world.right * by, top: world.top * by, depth: world.depth * by,
+  ...(world.screens && { screens: world.screens.map(({ left, right, bottom, top }) => ({ left: left * by, right: right * by, bottom: bottom * by, top: top * by })) }),
   surfaces: world.surfaces.map((surface) => ({ ...surface, from: surface.from * by, to: surface.to * by, y: surface.y * by, ...(surface.walls !== undefined && { walls: surface.walls * by }) })),
 });
 

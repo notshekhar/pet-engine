@@ -93,6 +93,10 @@ export const STRIDES = {
   shuffle: like(BEAR, { sways: 1.7, quick: 1.15, stoops: 2.4, toesIn: 0.25 }),
   /** So quick that you hardly see its feet, with its nose just over the floor. */
   scurry: like(CAT, { walk: { down: 0.6, lift: 1.5, bounce: 0.2 }, trot: { lift: 1.8, bounce: 0.4 }, trots: [18, 28], quick: 1.35, sways: 0.5, stoops: 1.6 }),
+  /** One foot at a time, each of them put down for good, with a house on top. */
+  creep: like(CAT, { walk: { down: 0.8, lift: 1.7, bounce: 0.1 }, trot: { starts: FOUR_BEATS, down: 0.74, lift: 1.9, bounce: 0.1 }, run: { starts: FOUR_BEATS, down: 0.7, lift: 2 }, gallops: null, quick: 0.95, sways: 1.8, nods: 0.5 }),
+  /** Legs out to the side, two across from each other at a time, and its belly just over the floor. */
+  dart: like(CAT, { walk: { starts: ACROSS, down: 0.6, lift: 1.4, bounce: 0 }, trot: { lift: 1.6, bounce: 0.1 }, run: { starts: ACROSS, down: 0.42, lift: 1.8 }, trots: [12, 24], quick: 1.35, sways: 0.7 }),
   /** Both hind feet, and then the front ones: a rabbit knows nothing else. */
   hop: like(CAT, { walk: HOP, trot: HOP, run: HOP, rates: { walk: [2.1, 0.012], trot: [2.1, 0.012] }, gallops: [4, 14] }),
 } satisfies Record<string, Stride>;

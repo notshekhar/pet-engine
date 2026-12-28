@@ -43,12 +43,12 @@ function standing({ kind, x, z, floor, seed, yaw, wool }: Required<Beginning>): 
     legs: LEG.map(() => ({ at: [0, floor, 0], from: [0, floor, 0], mode: "down" })),
     head: { yaw: still(0), pitch: still(0), tilt: still(0), height: still(floor + stand.chest) },
     sway: { front: still(0), hind: still(0) }, tailSide: still(1), hangingTail: body.tail.hangs && newHangingTail(), wag: still(0), fluff: still(1), ears: still(0), flick: { ear: 0, at: 1.5 },
-    eyes: still(1), pupil: still(0.75), gaze: { x: still(0), y: still(0) }, mouth: still(0), blinkAt: 2, purr: 0, isHappy: false,
+    eyes: still(1), pupil: still(0.75), gaze: { x: still(0), y: still(0) }, mouth: still(0), wings: still(0), blinkAt: 2, purr: 0, isHappy: false,
     inAir: false, settling: 0, joints: [], before: [], loose: null, ease: null, hold: null,
     curl: still(0), flop: still(0), roll: { at: 0, v: 0, wheel: 0, quiet: 1, isOpening: false }, spell: null, limp: 0, taps: [], carry: null,
     point: { x, z, wasX: x, still: 0, way: 0, far: 0, hasMoved: false, turns: [] },
     wool: newWool(toyOf({ kind }), wool.x, floor, wool.z ?? 0), hasWool: false,
-    plan: [], tired: 0, recent: [], lastDid: {}, whim: null, hour: NOON, storyAt: null, told: [], turnedBack: 0, mood: "free", news: null, hasCalled: false, puffs: [], said: null, butterfly: null, bubbles: [], box: null, prop: null, mate: null, others: [], goal: null, music: null, voice: null,
+    plan: [], tired: 0, recent: [], lastDid: {}, whim: null, hour: NOON, storyAt: null, told: [], turnedBack: 0, mood: "free", news: null, hasCalled: false, puffs: [], said: null, butterfly: null, bubbles: [], box: null, prop: null, mate: null, isPerched: false, others: [], goal: null, music: null, voice: null,
   };
   pet.legs.forEach((leg, i) => { leg.at = homeOf(pet, i); });
   pet.joints = posedJoints(pet);

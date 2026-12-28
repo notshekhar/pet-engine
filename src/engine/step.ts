@@ -5,6 +5,7 @@ import { moveBubbles } from "./bubbles";
 import { moveButterfly } from "./butterfly";
 import { moveDizzy } from "./dizzy";
 import { stepFeet } from "./feet";
+import { moveWings } from "./gliding";
 import { type Gait, gaitAt } from "./gaits";
 import { letGo, moveHand, pickUp } from "./hand";
 import { aimHead } from "./head";
@@ -23,7 +24,7 @@ import { moveVoice } from "./sounds/talk";
 import { GOES, STRIDES } from "./strides";
 import { type World, homeIn, rideAlong } from "./surfaces";
 import { woolSize } from "./thread";
-import { clamp, during } from "./vectors";
+import { clamp, during, hypot } from "./vectors";
 import { bobHead, findFloor, holdTogether, holdUp, moveBody, steadyBack, swayBody } from "./walking";
 import { moveWool } from "./wool";
 
@@ -108,7 +109,7 @@ export function stepPet(pet: Pet, world: World, woolWorld = world): void {
 function moveOn(pet: Pet, world: World, woolWorld: World): void {
   if (world.depth) readPointer(pet);
   const want = decide(pet, world);
-  const gait = gaitAt(Math.hypot(pet.vx, pet.vz), bodyOf(pet));
+  const gait = gaitAt(hypot(pet.vx, pet.vz), bodyOf(pet));
   rollUp(pet);
   takePose(pet, want);
   if (pet.hold) moveHand(pet, pet.hold.what === "wool" ? woolWorld : world);
@@ -116,6 +117,7 @@ function moveOn(pet: Pet, world: World, woolWorld: World): void {
   if (!pet.loose) moveFreely(pet, want, gait, world);
   bobHead(pet);
   aimHead(pet, want);
+  moveWings(pet, want);
   if (isLoose(pet)) moveLoose(pet, world);
   else moveJoints(pet);
   moveWool(pet, woolWorld);

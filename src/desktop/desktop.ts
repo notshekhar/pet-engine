@@ -12,6 +12,7 @@ import type { Box, SeenWindow } from "./surfaces";
 export type MouseNews = (kind: "tap" | "wheel", value: number) => void;
 
 export interface Desktop {
+  /** Null too when it is not to be seen: it hides itself, or an app fills its screen. */
   dock(): Box | null;
   /** Front to back; null where nobody can tell. */
   windows(): (SeenWindow & PlayingWindow & { readonly isOurs: boolean })[] | null;

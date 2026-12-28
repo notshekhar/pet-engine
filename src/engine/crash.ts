@@ -54,9 +54,13 @@ const STUNS_MOST = 600;
 /** Seconds without muscles after the softest and the hardest hit. */
 const STUNNED = { least: 0.16, most: 0.6 } as const;
 
+/** On the floor for longer than this, in seconds, it lies there. For less, a foot only brushed over it. */
+const LIES_AFTER = 0.1;
+
 /** `spare`: the seconds it can lie there and still turn round before it lands. */
 export function stun(loose: Loose, { speed, off }: Hit, spare: number): void {
-  if (loose.stun.left || speed < STUNS_FROM) return;
+  // Whoever already lies on the floor needs its legs, and not another rest.
+  if (loose.stun.left || loose.touched > LIES_AFTER || speed < STUNS_FROM) return;
   const wanted = mix(STUNNED.least, STUNNED.most, clamp((speed - STUNS_FROM) / (STUNS_MOST - STUNS_FROM), 0, 1));
   loose.stun = { left: clamp(spare, STUNNED.least, wanted), off };
 }

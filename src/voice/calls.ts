@@ -79,6 +79,16 @@ export const CALLS = {
     mouth: [{ at: [[0, 450], [0.2, 850], [1, 780]], wide: 180, loud: 1 }, { at: 2339, wide: 246, loud: 0.8 }, { at: 3112, wide: 450, loud: 0.4 }],
   },
 
+  whistle: {
+    lasts: 0.3, pitch: [[0, 1050], [0.45, 1500], [1, 2350]], loud: [[0, 0], [0.15, 0.7], [0.7, 1], [1, 0]], bright: 3600, uneven: 0.04, breath: 0.1,
+    mouth: [{ at: [[0, 1200], [1, 2400]], wide: 420, loud: 1 }, { at: 3600, wide: 700, loud: 0.3 }],
+  },
+  /** In and out like somebody who snores, and far too deep for something that small. */
+  bellow: {
+    lasts: 1.25, pitch: [[0, 78], [0.3, 62], [0.55, 96], [1, 58]], loud: [[0, 0], [0.12, 0.8], [0.38, 0.9], [0.5, 0.12], [0.62, 1], [1, 0]], bright: 1250, uneven: 0.2, breath: [[0, 0.75], [0.45, 0.7], [0.6, 0.25], [1, 0.4]], rough: { hz: 21, deep: 0.85 },
+    mouth: [{ at: [[0, 520], [0.45, 640], [0.6, 340], [1, 260]], wide: 190, loud: 1 }, { at: 1180, wide: 320, loud: 0.45 }],
+  },
+
   chitter: {
     lasts: 0.55, pitch: [[0, 443], [0.5, 942], [1, 369]], loud: [[0, 0], [0.2, 0.69], [0.4, 0.99], [0.76, 0.81], [1, 0]], bright: 3533, uneven: 0.36, breath: 0, rough: { hz: 27.4, deep: 1 },
     mouth: [{ at: 691, wide: 300, loud: 0.99 }, { at: 2881, wide: 479, loud: 1 }],
@@ -101,6 +111,7 @@ export type CallName = keyof typeof CALLS;
 export const IN_A_ROW: Partial<Record<CallName, { readonly times: number; readonly apart: number }>> = {
   bark: { times: 2, apart: 0.34 },
   yip: { times: 2, apart: 0.24 },
+  whistle: { times: 2, apart: 0.42 },
   oink: { times: 2, apart: 0.36 },
   squeak: { times: 3, apart: 0.14 },
   sniff: { times: 3, apart: 0.22 },

@@ -86,4 +86,30 @@ const nibble: Act = (pet, action, want) => {
   });
 };
 
-export const ZOO_TRICKS = { graze, roar, prance, trumpet, nibble };
+/** How long its head takes to sink, before it notices, and how often that goes well. */
+const SINKS_FOR = 2.6;
+const NODS = 3;
+
+/** Falls asleep where it sits, wakes up because its head is falling, and has not been asleep at all. The third time it lets it happen. */
+const nodOff: Act = (pet, action, want) => {
+  const { t } = action;
+  if (t === 0) pet.yawGoal = facing(wayOf(pet), 0.85);
+  const count = Math.floor(t / SINKS_FOR);
+  const sinks = during(t % SINKS_FOR, 0.2, SINKS_FOR - 0.35);
+  const isAsleep = count >= NODS;
+  Object.assign(want, { pose: "sit", nod: isAsleep ? -0.5 : sinks * -0.5, lean: isAsleep ? 1 : sinks, tilt: isAsleep ? 0.3 : sinks * 0.3, eyes: isAsleep ? 0 : 0.7 * (1 - sinks) });
+  if (count > 0 && !isAsleep && t % SINKS_FOR < 0.3) want.eyes = 1.25;
+  if (isAsleep) keepsSaying(pet, action, "z", 1);
+  return t > SINKS_FOR * NODS + 3.5;
+};
+
+/** Goes in, closes the door, and has a look now and then whether it is worth coming out. */
+const tuck: Act = (_pet, action, want) => {
+  const { t } = action;
+  const lasts = action.for ?? 4;
+  const peeks = t > 1.6 && t % 1.9 < 0.7;
+  Object.assign(want, { pose: t < lasts - 0.8 ? "tuck" : "loaf", look: peeks ? YOU : null, eyes: peeks || t > lasts - 0.8 ? 0.9 : 0 });
+  return t > lasts;
+};
+
+export const ZOO_TRICKS = { graze, roar, prance, trumpet, nibble, nodOff, tuck };

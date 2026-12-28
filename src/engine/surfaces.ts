@@ -4,6 +4,8 @@
  */
 import { JUMPS_OVER, arcOf } from "./flight";
 import type { Pet, Wool } from "./pet";
+import { sinksOf } from "./gliding";
+import type { Screen } from "./screens";
 import { type Vec, add, clamp } from "./vectors";
 
 export interface Surface {
@@ -25,6 +27,8 @@ export interface World {
   /** 0: pets walk on lines, seen from the side. More: the whole screen is one floor this deep, for a pet that follows you. */
   readonly depth: number;
   readonly surfaces: readonly Surface[];
+  /** What all of it is made of, where that is more than one screen (screens.ts). */
+  readonly screens?: readonly Screen[];
   /** They are locked in (cage.ts). */
   readonly isCage?: boolean;
 }
@@ -42,6 +46,9 @@ export const surfaceUnder = (surfaces: readonly Surface[], x: number, height: nu
   surfaces
     .filter((surface) => x >= surface.from && x <= surface.to && surface.y + 4 < height)
     .reduce<Surface | null>((best, surface) => (best && best.y > surface.y ? best : surface), null);
+
+/** Nobody hops up through the floor of a box, or is blown into it, and stays there. For one that is in it there is nothing else (pens.ts). */
+export const besideBoxes = (surfaces: readonly Surface[]): readonly Surface[] => (surfaces.length > 1 ? surfaces.filter(({ walls }) => walls === undefined) : surfaces);
 
 export const lowestOf = (surfaces: readonly Surface[]): number => surfaces.reduce((lowest, { y }) => Math.min(lowest, y), Infinity);
 
@@ -98,12 +105,12 @@ const TAIL_CLEARS = 9;
 const HOPS_DOWN = [JUMPS_OVER, 22, 34] as const;
 
 /** Down from the very edge, and so far out that it is past the edge before it is as low as where it left: or it lands where it was. */
-function jumpDown(x: number, room: Span, [a, b]: Span, rise: number): Jump[] {
+function jumpDown(x: number, room: Span, [a, b]: Span, rise: number, sinks?: number): Jump[] {
   const start = clamp(clamp(x, a, b), ...room);
   const edge = clamp(start, a, b);
   const clears = edge - start + Math.sign(edge - start) * TAIL_CLEARS;
   return HOPS_DOWN.map((high): Jump => {
-    const { over, lasts } = arcOf(rise, high);
+    const { over, lasts } = arcOf(rise, high, sinks);
     return { from: start, x: start + (clears * lasts) / over, high };
   }).filter(({ x: lands }) => lands >= a && lands <= b);
 }
@@ -115,7 +122,7 @@ export function jumpTo(pet: Pet, world: World, target: Surface): Jump | null {
   if (Math.abs(rise) < ON_IT || rise > HIGHEST_JUMP) return null;
   const [from, to] = roomOf(pet, world);
   const spans = openSpans(target, world.surfaces, Math.max(pet.floor, target.y));
-  const jumps = rise > 0 ? spans.map((span) => jumpUp(clamp(pet.x, from, to), [from, to], span)) : spans.flatMap((span) => jumpDown(clamp(pet.x, from, to), [from, to], span, rise));
+  const jumps = rise > 0 ? spans.map((span) => jumpUp(clamp(pet.x, from, to), [from, to], span)) : spans.flatMap((span) => jumpDown(clamp(pet.x, from, to), [from, to], span, rise, sinksOf(pet)));
   const near = jumps.filter((jump) => Math.abs(jump.x - jump.from) <= LONGEST_JUMP);
   return near.sort((one, two) => Math.abs(one.from - pet.x) - Math.abs(two.from - pet.x))[0] ?? null;
 }

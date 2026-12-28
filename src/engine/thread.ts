@@ -3,7 +3,7 @@ import { bodyOf } from "./animals";
 import type { Pet, Wool } from "./pet";
 import { GRAVITY, LEG, STEP } from "./skeleton";
 import { type Surface, lowestOf, surfaceUnder } from "./surfaces";
-import { type Vec, add, between, minus, mix, size, unit } from "./vectors";
+import { type Vec, add, between, hypot, minus, mix, size, unit } from "./vectors";
 
 /** The thread is a chain of points this far apart. Rolling away unwinds it, rolling back over it winds it in. */
 export const THREAD_LINK = 1.6;
@@ -46,7 +46,7 @@ export function unwind(wool: Wool, floor: number): void {
     thread.unshift(link);
     threadBefore.unshift([...link]);
   }
-  const isUnderBall = ([x, , z]: Vec): boolean => Math.hypot(x - wool.x, z - wool.z) < woolSize(wool) * 0.8;
+  const isUnderBall = ([x, , z]: Vec): boolean => hypot(x - wool.x, z - wool.z) < woolSize(wool) * 0.8;
   const isRollingBack = (thread[3]![0] - wool.x) * wool.vx + (thread[3]![2] - wool.z) * wool.vz > 0;
   while (isOnFloor && isRollingBack && thread.length > LOOSE_LINKS && isUnderBall(thread[1]!)) {
     thread.shift();
@@ -100,7 +100,7 @@ function pullTogether(a: Vec, b: Vec, off: number, share: number): void {
   }
 }
 
-const farApart = (a: Vec, b: Vec): number => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1e-6;
+const farApart = (a: Vec, b: Vec): number => hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1e-6;
 
 function holdLink(thread: Vec[], start: Vec, i: number, linked: number): void {
   // The ball itself is not moved by its thread.
@@ -133,7 +133,7 @@ function pushThread(pet: Pet, floors: readonly number[]): void {
     pet.wool.thread.forEach((point, i) => {
       if (Math.max(paw[1] - 1, point[1]) > floors[i]! + wide || Math.abs(paw[1] - point[1]) > wide + 1) return;
       const [dx, dz] = [point[0] - paw[0], point[2] - paw[2]];
-      const far = Math.hypot(dx, dz) || 1;
+      const far = hypot(dx, dz) || 1;
       if (far > wide) return;
       point[0] += (dx / far) * (wide - far) * 0.2;
       point[2] += (dz / far) * (wide - far) * 0.2;
@@ -148,7 +148,7 @@ function rubOnFloor(point: Vec, before: Vec, floor: number): void {
   if (point[1] > floor + THREAD_LIES + 0.02) return;
   before[1] = point[1];
   const [dx, dz] = [point[0] - before[0], point[2] - before[2]];
-  const far = Math.hypot(dx, dz) || 1;
+  const far = hypot(dx, dz) || 1;
   const kept = Math.max(0, far - THREAD_STICKS) / far;
   point[0] = before[0] + dx * kept;
   point[2] = before[2] + dz * kept;

@@ -138,7 +138,7 @@ const steepnessOf = ({ joints }: Pet): number => {
 const longerThanItsBack = (pet: Pet): number => size(minus(pet.joints[CHEST]!, pet.joints[HIP]!)) / bodyOf(pet).spine;
 
 describe("on two legs", () => {
-  const NEVER = ["giraffe", "elephant", "cow", "sheep", "pig"] as const;
+  const NEVER = ["giraffe", "elephant", "cow", "sheep", "pig", "capybara", "tortoise", "gecko", "strider", "thala-lizard", "thala-glider", "oren-elder", "quiet"] as const;
   const RISES: readonly ActionName[] = ["prance", "armsUp", "nibble", "washFace", "lookOut", "rattle", "jump", "flinch", "cheer", "dance", "hello", "spook"];
 
   test.each(NEVER)("%s: never, whatever it does", (kind) => {
@@ -151,7 +151,7 @@ describe("on two legs", () => {
     }
   });
 
-  test.each([...NEVER, "horse", "zebra"] as const)("%s: in your hand it hangs level, with its legs down, and a cat hangs like a kitten", (kind) => {
+  test.each([...NEVER, "horse", "zebra"] as const)("%s: in your hand its hips hang behind it, not under it as if it stood on two legs, and a cat hangs like a kitten", (kind) => {
     const held = (who: PetKind): Pet => {
       const pet = petAt(who, 440);
       const [x, y] = headOf(pet);
@@ -160,7 +160,9 @@ describe("on two legs", () => {
       run(pet, desk, 2);
       return pet;
     };
-    expect(Math.abs(steepnessOf(held(kind)))).toBeLessThan(30);
+    const steepness = steepnessOf(held(kind));
+    expect(steepness).toBeGreaterThan(25);
+    expect(steepness).toBeLessThan(55);
     expect(steepnessOf(held("black"))).toBeGreaterThan(60);
   });
 

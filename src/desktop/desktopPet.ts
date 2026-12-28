@@ -12,14 +12,15 @@ import type { Desktop } from "./desktop";
 import type { Ears } from "./ears";
 import { Hearing } from "./hearing";
 import type { PetSettingsStore } from "./settings";
-import { type Box, surfacesOf } from "./surfaces";
+import { type Area, areaOf, isAt, roomOn } from "./screens";
+import { surfacesOf } from "./surfaces";
 import { Watch } from "./watch";
-import { type PetPage, PetWindow } from "./window";
+import { type PetPage, PetWindows } from "./window";
 
 /** The app the pet belongs to. */
 export interface PetOwner {
   mayBeSeen(): boolean;
-  /** Where the app's own window is, for the pet to be on the same screen. Null when nobody sees one. */
+  /** Where the app's own window is: on that screen the pets stay, unless there is a Dock. Null when nobody sees one. */
   bounds(): Electron.Rectangle | null;
   isFullScreen(): boolean;
   /** For the pages that show the settings. */
@@ -45,12 +46,13 @@ export const canHavePet = process.platform !== "linux" || process.env["XDG_SESSI
 
 export class DesktopPet {
   readonly #deps: DesktopPetDeps;
-  readonly #window: PetWindow;
+  readonly #windows: PetWindows;
   readonly #room: Watch<PetRoom | null>;
   readonly #pointer: Watch<Electron.Point>;
   readonly #hearing: Hearing;
   #settings: PetSettings;
-  #area: Box | null = null;
+  /** The screens they are on. The page is on the first, and counts from its corner. */
+  #areas: readonly Area[] = [];
   #isListening = false;
   /** The screen is locked, or the computer sleeps. */
   #isResting = false;
@@ -58,10 +60,10 @@ export class DesktopPet {
   constructor(deps: DesktopPetDeps) {
     this.#deps = deps;
     this.#settings = deps.settings.current;
-    this.#window = new PetWindow(deps.page, deps.desktop);
+    this.#windows = new PetWindows(deps.page, deps.desktop);
     this.#room = new Watch({ read: () => this.#look(), onChange: (room) => room && this.tell({ kind: "room", room }), ...DESK });
     this.#pointer = new Watch({ read: () => this.#pointerOnPage(), onChange: (at) => this.tell({ kind: "pointer", ...at }), ...POINTER });
-    this.#hearing = new Hearing({ ears: deps.ears, area: () => this.#area, windows: () => deps.desktop.windows() ?? [], tell: (sound) => this.tell({ kind: "sound", sound }) });
+    this.#hearing = new Hearing({ ears: deps.ears, areas: () => this.#areas, windows: () => deps.desktop.windows() ?? [], tell: (sound) => this.tell({ kind: "sound", sound }) });
   }
 
   start(): void {
@@ -90,11 +92,11 @@ export class DesktopPet {
     this.#room.stop();
     this.#pointer.stop();
     this.#listen(false);
-    this.#window.close();
+    this.#windows.close();
   }
 
   tell(message: PetMessage): void {
-    this.#window.send(message);
+    this.#windows.send(message);
   }
 
   #change(settings: PetSettings): void {
@@ -117,55 +119,41 @@ export class DesktopPet {
     this.#deps.desktop.listen((kind, value) => this.tell(kind === "tap" ? { kind, button: value } : { kind, by: value }));
   }
 
-  /** Opens and moves the window along with what it is a window on, and says what is there. */
+  /** Opens and moves the windows along with the screens they are on, and says what is there. */
   #look(): PetRoom | null {
-    const { owner } = this.#deps;
-    const area = (this.#area = this.#areaNow());
-    if (!owner.mayBeSeen() || this.#isInTheWay(area)) {
-      this.#window.close();
+    const { owner, desktop } = this.#deps;
+    this.#areas = this.#areasNow();
+    const film = desktop.fullScreen?.() ?? null;
+    // Somebody watches a film or plays a game on that screen.
+    const screens = this.#areas.map((area) => ({ ...area, isTaken: film !== null && isAt(film, area) }));
+    if (!owner.mayBeSeen() || screens.every(({ isTaken }) => isTaken)) {
+      this.#windows.close();
       return null;
     }
-    if (this.#window.isBroken) return null;
-    if (this.#window.current) this.#window.place(area);
-    else this.#window.open(area);
-    this.#window.showOverFullScreen(owner.isFullScreen());
-    return { width: area.width, height: area.height, surfaces: this.#surfaces(area) };
+    if (this.#windows.isBroken) return null;
+    this.#windows.show(screens);
+    this.#windows.showOverFullScreen(owner.isFullScreen());
+    return { ...roomOn(this.#areas), surfaces: this.#surfaces() };
   }
 
-  /** Somebody watches a film or plays a game on that screen. */
-  #isInTheWay(area: Box): boolean {
-    const film = this.#deps.desktop.fullScreen?.() ?? null;
-    return film !== null && area.x >= film.x && area.x < film.x + film.width && area.y >= film.y && area.y < film.y + film.height;
+  /** All the screens there are, the main one first. When they follow the pointer, only the one that it is on. */
+  #areasNow(): readonly Area[] {
+    if (this.#settings.followsCursor) return [areaOf(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))];
+    const main = screen.getPrimaryDisplay();
+    return [main, ...screen.getAllDisplays().filter(({ id }) => id !== main.id)].map((display) => areaOf(display));
   }
 
-  /** The screen its app is on, or the one the pointer is on when the pet follows it. The menu bar is not part of it. */
-  #areaNow(): Box {
-    const { bounds, workArea } = this.#displayNow();
-    if (process.platform !== "darwin") return workArea;
-    return { x: bounds.x, y: workArea.y, width: bounds.width, height: bounds.y + bounds.height - workArea.y };
-  }
-
-  #displayNow(): Electron.Display {
-    if (this.#settings.followsCursor) return screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const app = this.#deps.owner.bounds();
-    if (app) return screen.getDisplayMatching(app);
-    return this.#area ? screen.getDisplayMatching(this.#area as Electron.Rectangle) : screen.getPrimaryDisplay();
-  }
-
-  #surfaces(area: Box): PetRoom["surfaces"] {
+  #surfaces(): PetRoom["surfaces"] {
     const { desktop, owner } = this.#deps;
-    return surfacesOf({
-      area,
-      // It goes away when a window fills the screen.
-      dock: owner.isFullScreen() ? null : desktop.dock(),
-      windows: desktop.windows() ?? [],
-      size: this.#settings.size,
-    });
+    const bounds = owner.bounds();
+    const stay = bounds && this.#areas.find(({ id }) => id === screen.getDisplayMatching(bounds).id);
+    return surfacesOf({ screens: this.#areas, ...(stay && { stay }), dock: desktop.dock(), windows: desktop.windows() ?? [], size: this.#settings.size });
   }
 
   #pointerOnPage(): Electron.Point {
     const { x, y } = screen.getCursorScreenPoint();
-    return { x: x - (this.#area?.x ?? 0), y: y - (this.#area?.y ?? 0) };
+    const [own] = this.#areas;
+    return { x: x - (own?.x ?? 0), y: y - (own?.y ?? 0) };
   }
 
   #answerPages(): void {
@@ -181,7 +169,7 @@ export class DesktopPet {
       owner.pageReady?.();
     });
     ipcMain.handle(PET_CHANNELS.speaking, (_event, seconds: number) => this.#hearing.coverFor(seconds));
-    ipcMain.handle(PET_CHANNELS.catchMouse, (_event, on: boolean) => this.#window.catchMouse(on));
+    ipcMain.handle(PET_CHANNELS.catchMouse, (_event, on: boolean) => this.#windows.catchMouse(on));
     // The one that shows the settings.
     ipcMain.handle(PET_CHANNELS.settings, () => (canHavePet ? settings.current : null));
     ipcMain.handle(PET_CHANNELS.canHear, () => this.#deps.ears.canHear());

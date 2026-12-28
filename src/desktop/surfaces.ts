@@ -15,8 +15,10 @@ export interface SeenWindow extends Box {
 }
 
 export interface Desk {
-  /** The part of the screen the pet's window covers. The boxes below are on the same screen. */
-  readonly area: Box;
+  /** What the pets' windows cover of each screen. Everything is told from the corner of the first one. */
+  readonly screens: readonly Box[];
+  /** The one of them where the pets stay when there is no Dock. The first one, unless told. */
+  readonly stay?: Box;
   readonly dock: Box | null;
   /** Front to back. */
   readonly windows: readonly SeenWindow[];
@@ -31,35 +33,64 @@ const LEAST_WIDTH = 130;
 
 type Span = readonly [from: number, to: number];
 
-/** What is left of a line across the screen when windows in front of it hide parts of it. */
-function uncovered([from, to]: Span, y: number, inFront: readonly Box[]): Span[] {
-  let open: Span[] = [[from, to]];
-  for (const box of inFront) {
-    if (y < box.y || y >= box.y + box.height) continue;
-    open = open.flatMap(([a, b]): Span[] => [[a, Math.min(b, box.x)], [Math.max(a, box.x + box.width), b]]);
-  }
-  return open.filter(([a, b]) => b - a >= LEAST_WIDTH);
+interface Edge {
+  readonly from: number;
+  readonly to: number;
+  readonly top: number;
 }
 
-/** What floats over this much of the screen is a see-through layer that some app draws on, not a window that hides what is behind it. */
+/** Screens that are put side by side by hand are off by a point now and then. */
+const NEARLY = 1;
+
+/** What goes on at the same height on the next screen is one edge, and a pet walks right over to that screen. */
+function joined(edges: readonly Edge[]): readonly Edge[] {
+  return edges.toSorted((one, other) => one.from - other.from).reduce<Edge[]>((all, edge) => {
+    const i = all.findIndex(({ to, top }) => Math.abs(top - edge.top) <= NEARLY && Math.abs(edge.from - to) <= NEARLY);
+    if (i < 0) return [...all, edge];
+    return all.with(i, { ...all[i]!, to: edge.to });
+  }, []);
+}
+
+/** What is left of a line across the screen when windows in front of it hide parts of it. */
+function uncovered({ from, to, top }: Edge, inFront: readonly Box[]): Edge[] {
+  let open: Span[] = [[from, to]];
+  for (const box of inFront) {
+    if (top < box.y || top >= box.y + box.height) continue;
+    open = open.flatMap(([a, b]): Span[] => [[a, Math.min(b, box.x)], [Math.max(a, box.x + box.width), b]]);
+  }
+  return open.filter(([a, b]) => b - a >= LEAST_WIDTH).map(([a, b]) => ({ from: a, to: b, top }));
+}
+
+/** What floats over this much of a screen is a see-through layer that some app draws on, not a window that hides what is behind it. */
 const LAYER_COVERS = 0.8;
 
-const isLayer = ({ floats, width, height }: SeenWindow, area: Box): boolean => floats === true && width * height > LAYER_COVERS * area.width * area.height;
+const isLayer = ({ floats, width, height }: SeenWindow, screens: readonly Box[]): boolean => floats === true && screens.some((area) => width * height > LAYER_COVERS * area.width * area.height);
+
+const isBottomOf = ({ x, y, height }: Box, { from, to, top }: Edge): boolean => x >= from - NEARLY && x < to && Math.abs(y + height - top) <= NEARLY;
+
+/** The bottom of every screen. The first one is where they stay. */
+function grounds(screens: readonly Box[], stay: Box): PetSurface[] {
+  const edges = joined(screens.map(({ x, y, width, height }) => ({ from: x, to: x + width, top: y + height })));
+  return edges
+    .map((edge) => ({ id: isBottomOf(screens[0]!, edge) ? "screen" : `screen:${edge.from}:${edge.top}`, ...edge }))
+    .toSorted((one, other) => Number(isBottomOf(stay, other)) - Number(isBottomOf(stay, one)));
+}
 
 /** Everything a pet can stand on, as it is seen: what another window hides is not there. */
-export function surfacesOf({ area, dock, windows, size }: Desk): PetSurface[] {
-  const seen = windows.filter((window) => !isLayer(window, area));
-  const highest = area.y + HEAD_ROOM * POINTS_PER_CM[size];
-  const [right, bottom] = [area.x + area.width, area.y + area.height];
+export function surfacesOf({ screens, stay = screens[0]!, dock, windows, size }: Desk): PetSurface[] {
+  const seen = windows.filter((window) => !isLayer(window, screens));
+  const room = HEAD_ROOM * POINTS_PER_CM[size];
   const topOf = (id: string, box: Box, inFront: readonly Box[]): PetSurface[] => {
-    if (box.y < highest || box.y > bottom) return [];
-    const edge: Span = [Math.max(box.x, area.x), Math.min(box.x + box.width, right)];
-    return uncovered(edge, box.y, inFront).map(([from, to], i) => ({ id: i ? `${id}:${i}` : id, from: from - area.x, to: to - area.x, top: box.y - area.y }));
+    const on = screens.filter(({ y, height }) => box.y >= y + room && box.y <= y + height);
+    const edges = joined(on.map(({ x, width }) => ({ from: Math.max(box.x, x), to: Math.min(box.x + box.width, x + width), top: box.y })).filter(({ from, to }) => to > from));
+    return edges.flatMap((edge) => uncovered(edge, inFront)).map((edge, i) => ({ id: i ? `${id}:${i}` : id, ...edge }));
   };
-  return [
-    { id: "screen", from: 0, to: area.width, top: area.height },
+  const all = [
+    ...grounds(screens, stay),
     // At the side of the screen it is a wall, not a floor.
     ...(dock && dock.width > dock.height ? topOf("dock", dock, []).map((edge) => ({ ...edge, isHome: true })) : []),
     ...seen.flatMap((window, i) => topOf(`window:${window.id}`, window, seen.slice(0, i))),
   ];
+  const { x, y } = screens[0]!;
+  return all.map((surface) => ({ ...surface, from: surface.from - x, to: surface.to - x, top: surface.top - y }));
 }

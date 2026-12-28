@@ -48,6 +48,15 @@ const flapsEars: Move = (_pet, want, beat, part) => {
   Object.assign(want, { ears: -0.45 - pulse(part) * 0.45, lean: sideOn(beat) * 1.8, wiggle: sideOn(beat) * -1.4, nod: beat % 2 ? 0.3 : -0.1 });
 };
 
+/** Its head and its chest, up and down twice on every beat, the way lizards say that this is their stone. */
+const bobs: Move = (_pet, want, beat, part) => {
+  Object.assign(want, { nod: Math.sin(part * Math.PI * 4) * 0.24, dip: 0.5 + Math.sin(part * Math.PI * 4) * 0.5, tilt: sideOn(Math.floor(beat / 4)) * 0.16 });
+};
+/** Its head, a little, and on every other beat. That is all it takes. */
+const barelyNods: Move = (_pet, want, beat, part) => {
+  Object.assign(want, { eyes: 0.4, nod: beat % 2 ? 0 : -pulse(part) * 0.14, tilt: sideOn(Math.floor(beat / 4)) * 0.1 });
+};
+
 export const OWN_MOVES: Record<Family, readonly Move[]> = {
   cat: [wagsBehind, rollsShoulders],
   bigCat: [rollsShoulders, rumbles],
@@ -59,4 +68,6 @@ export const OWN_MOVES: Record<Family, readonly Move[]> = {
   herd: [swingsNeck, piaffes],
   pig: [showsBehind, wags],
   elephant: [flapsEars, rumbles],
+  capybara: [barelyNods, rumbles],
+  reptile: [bobs, barelyNods],
 };

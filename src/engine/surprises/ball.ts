@@ -4,7 +4,7 @@ import { type Pet, type Seeded, chance, pickBetween } from "../pet";
 import { setPlan } from "../ideas";
 import { CHEST, GRAVITY, HEAD, HIP, STEP } from "../skeleton";
 import { type Surface, type World, surfaceUnder } from "../surfaces";
-import { type Vec, clamp } from "../vectors";
+import { type Vec, clamp, hypot } from "../vectors";
 import { gathered, have, isDoing, meetingPlace } from "./cast";
 
 export interface Ball {
@@ -77,7 +77,7 @@ function bounceOff(ball: Ball, pet: Pet, by: Seeded): void {
   for (const joint of [HEAD, CHEST, HIP]) {
     const [x, y]: Vec = pet.joints[joint]!;
     const [dx, dy] = [ball.x - x, ball.y - y];
-    const far = Math.hypot(dx, dy) || 1;
+    const far = hypot(dx, dy) || 1;
     const overlap = RADIUS + bodyOf(pet).skull * 0.9 - far;
     if (overlap <= 0) continue;
     const [nx, ny] = [dx / far, dy / far];

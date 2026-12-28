@@ -36,7 +36,7 @@ function livedBy(pet: Pet, world: World, seconds: number): Map<ActionName, numbe
 }
 
 /** Actions that some animals have and others never do. */
-const OWN: Partial<Record<PetKind, ActionName>> = { siamese: "gossip", tuxedo: "bow", calico: "sulk", shiba: "refuse", corgi: "sploot", dachshund: "guard", rabbit: "binky", fox: "listen", "red-panda": "armsUp", lion: "roar", wolf: "howl", giraffe: "browse", cow: "chewCud", horse: "prance", elephant: "trumpet", panda: "nibble" };
+const OWN: Partial<Record<PetKind, ActionName>> = { siamese: "gossip", tuxedo: "bow", calico: "sulk", shiba: "refuse", corgi: "sploot", dachshund: "guard", rabbit: "binky", fox: "listen", "red-panda": "armsUp", lion: "roar", wolf: "howl", giraffe: "browse", cow: "chewCud", horse: "prance", elephant: "trumpet", panda: "nibble", koala: "nodOff", tortoise: "tuck", strider: "listen", crestfox: "bow", "thala-lizard": "crane", "thala-glider": "airWings", quiet: "float" };
 
 describe("what only it does", () => {
   test.each(KINDS)("%s: comes to an end, moves nothing too fast to follow, and never says two words over each other", (kind) => {

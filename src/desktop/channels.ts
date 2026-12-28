@@ -11,3 +11,6 @@ export const PET_CHANNELS = {
   speaking: "pet.speaking",
   catchMouse: "pet.catchMouse",
 } as const;
+
+/** What the windows that the pets' page opens are called, one for every other screen: this and the screen's number. */
+export const SCREEN_WINDOW = "pet-screen:";
