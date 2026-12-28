@@ -206,6 +206,8 @@ export interface Mate {
   /** From its middle to its nose. */
   readonly reach: number;
   readonly head: Vec;
+  /** This one sits on its back (perch.ts). */
+  readonly isBelow?: boolean;
 }
 
 /** Where it wants to be for a surprise, and what it looks at there. */

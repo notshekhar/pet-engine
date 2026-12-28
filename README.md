@@ -1,7 +1,7 @@
 # pet-engine
 
-Small animals that live on a screen, 28 of them: from cats, dogs and a rat to a
-lion, a giraffe and an elephant. This is the part that is the same wherever they live: their simulated
+Small animals that live on a screen, 30 of them: from cats, dogs and a rat to a
+capybara, a koala, a lion, a giraffe and an elephant. This is the part that is the same wherever they live: their simulated
 bodies, what goes on in their heads, and how they are drawn.
 [Zoomies](https://github.com/notshekhar/zoomies) and
 [oren](https://github.com/notshekhar/oren) are apps around it.

@@ -34,7 +34,7 @@ const SOUNDS: readonly (readonly [begins: RegExp, call: CallName])[] = [
 /** Higher or lower than the others that call like it. */
 const PITCH: Partial<Record<PetKind, number>> = {
   ginger: 0.95, siamese: 0.86, tuxedo: 1.04, calico: 1.1, british: 0.84, persian: 0.92, munchkin: 1.2,
-  shiba: 1.12, dachshund: 1.05, corgi: 0.94, wolf: 0.8, "red-panda": 1.15, panda: 0.85, tiger: 0.92, panther: 1.08, zebra: 1.2, giraffe: 0.85, rat: 1.1,
+  shiba: 1.12, dachshund: 1.05, corgi: 0.94, wolf: 0.8, "red-panda": 1.15, panda: 0.85, tiger: 0.92, panther: 1.08, zebra: 1.2, giraffe: 0.85, rat: 1.1, capybara: 0.8, koala: 0.82,
 };
 
 export interface Utterance {

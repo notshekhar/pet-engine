@@ -95,4 +95,17 @@ export const ZOO_NATURES: Record<ZooKind, Nature> = {
     habits: [nibble, more(washFace, 1.3), { name: "popcorn", weight: 4, plan: () => [{ do: "cheer" }] }],
     joy: [{ do: "lookOut" }, { do: "cheer" }],
   },
+  capybara: {
+    brisk: 0.7, melts: "prrrp", about: "Friends with everybody. Sits in warm water with a yuzu on its head, and lets others sleep on its back.",
+    likes: { loaf: 6, sit: 3, look: 2, sleep: 2, hotSpring: 6, sunbathe: 2, run: 0.2, zoomies: 0.15, jump: 0.3, dance: 0.6 },
+    habits: [more(graze, 1.2), { name: "dozes", weight: 5, plan: () => [{ do: "rest", pose: "loaf", eyes: 0.3, for: 7 }] }, more(yawn, 2)],
+    // This is as excited as it gets.
+    joy: [{ do: "cheer" }, { do: "rest", pose: "loaf", eyes: 0.3, for: 3 }],
+  },
+  koala: {
+    brisk: 0.6, melts: "mmm", about: "Sleeps for twenty hours, eats leaves for three. In the one that is left it hugs a tree, and bellows.",
+    likes: { sleep: 6, loaf: 4, sit: 2, eucalyptus: 7, scratch: 1.6, run: 0.2, travel: 0.6 },
+    habits: [{ name: "dozesOff", weight: 9, plan: () => [{ do: "yawn" }, { do: "rest", pose: "sit", eyes: 0.3, for: 2 }, { do: "rest", pose: "sleep", eyes: 0, for: 12 }] }, { name: "bellow", weight: 3, plan: () => [{ do: "roar" }] }, more(yawn, 3)],
+    joy: [{ do: "cheer" }, { do: "yawn" }],
+  },
 };

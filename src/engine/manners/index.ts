@@ -7,6 +7,8 @@ import type { Act } from "../actions";
 import type { PetKind } from "../animals";
 import type { ActionName, Pet } from "../pet";
 import type { Manners } from "./beats";
+import { CAPYBARA } from "./capybara";
+import { KOALA } from "./koala";
 import { PANDA, RACCOON, RED_PANDA } from "./bears";
 import { LION, PANTHER, TIGER } from "./bigCats";
 import { DOG, WOLF } from "./dogs";
@@ -21,7 +23,7 @@ const MANNERS: Partial<Record<PetKind, Manners>> = {
   lion: LION, tiger: TIGER, panther: PANTHER,
   shiba: DOG, corgi: DOG, dachshund: DOG, wolf: WOLF, fox: FOX,
   rabbit: RABBIT, rat: RAT, panda: PANDA, "red-panda": RED_PANDA, raccoon: RACCOON,
-  horse: HORSE, zebra: ZEBRA, cow: COW, sheep: SHEEP, giraffe: GIRAFFE, pig: PIG, elephant: ELEPHANT,
+  horse: HORSE, zebra: ZEBRA, cow: COW, sheep: SHEEP, giraffe: GIRAFFE, pig: PIG, elephant: ELEPHANT, capybara: CAPYBARA, koala: KOALA,
 };
 
 /** Undefined: it does this like everybody else. */

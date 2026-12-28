@@ -21,7 +21,7 @@ const TASTES: readonly Taste[] = [
   { name: "hunter", loves: ["stalk", "hunt", "peek", "lookOut", "sniff", "chatter", "mousing", "spook", "fishing", "telescope"] },
   { name: "athlete", loves: ["run", "hops", "jump", "zoomies", "pushUps", "tumble", "binky", "skateboard"] },
   { name: "clown", loves: ["dance", "bubbles", "chaseTail", "rollOver", "tumble", "hello", "shimmy", "armsUp", "bow", "cackle", "guitar"] },
-  { name: "cosy", loves: ["loaf", "sit", "groom", "knead", "stretch", "yawn", "washFace", "rub", "sploot", "sulk", "book", "coffee", "sunbathe", "campfire"] },
+  { name: "cosy", loves: ["loaf", "sit", "groom", "knead", "stretch", "yawn", "washFace", "rub", "sploot", "sulk", "book", "coffee", "sunbathe", "campfire", "hotSpring", "eucalyptus"] },
   { name: "explorer", loves: ["travel", "trot", "sniff", "dig", "peek", "lookOut", "burrow", "guard", "wonder", "box", "plant", "painting", "fishing"] },
   { name: "player", loves: ["play", "juggle", "fetch", "stalk", "visitWool", "bringBall", "playBow", "box", "bubbles"] },
 ];
