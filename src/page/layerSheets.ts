@@ -1,7 +1,7 @@
 /** For what the pets are in the middle of: one part of it is drawn behind them, and one in front. */
-import { type View, inWorld } from "../draw/camera";
+import type { View } from "../draw/camera";
 import type { GlassBox, Layer } from "../draw/surprise";
-import { Sheet, grown } from "./sheet";
+import { Sheet } from "./sheet";
 
 const LAYERS: readonly Layer[] = ["behind", "before"];
 
@@ -22,14 +22,9 @@ export class LayerSheets {
     this.#layers = layers;
   }
 
-  draw({ box: { left, top, right, bottom }, draw }: Layered, view: View, density: number): void {
+  draw({ box, draw }: Layered, view: View, density: number): void {
     if (!this.#sheets.length) this.#sheets = LAYERS.map((layer) => ({ layer, sheet: new Sheet(layer, this.#parent, this.#layers[layer]) }));
-    const { camera, scale } = view;
-    const corner = { x: view.left + (left - camera.x) * scale, y: view.floor + top * scale };
-    for (const { layer, sheet } of this.#sheets) {
-      sheet.prepare(corner.x, corner.y, grown((right - left) * scale), grown((bottom - top) * scale), density);
-      inWorld(sheet.ink, view, corner, () => draw(sheet.ink, layer));
-    }
+    for (const { layer, sheet } of this.#sheets) sheet.drawIn(box, view, density, (ink) => draw(ink, layer));
   }
 
   clear(): void {

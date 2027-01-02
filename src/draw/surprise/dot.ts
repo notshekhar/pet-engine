@@ -4,14 +4,16 @@ import { disc } from "../trace";
 import type { GlassBox } from ".";
 
 const GLOW = 9;
+/** Its middle is this far over the floor, in cm. */
+const OVER_FLOOR = 2.4;
 
 export function dotBox({ x, y }: Dot, camera: Camera): GlassBox {
-  const [, floor] = look(camera, [x, y, 0]);
-  return { left: x - GLOW, right: x + GLOW, top: floor - GLOW, bottom: floor + GLOW };
+  const [px, py] = look(camera, [x, y + OVER_FLOOR, 0]);
+  return { left: px - GLOW, right: px + GLOW, top: py - GLOW, bottom: py + GLOW };
 }
 
 export function drawDot(ink: CanvasRenderingContext2D, { x, y }: Dot, camera: Camera): void {
-  const [px, py] = look(camera, [x, y + 2.4, 0]);
+  const [px, py] = look(camera, [x, y + OVER_FLOOR, 0]);
   const glow = ink.createRadialGradient(px, py, 0, px, py, GLOW);
   glow.addColorStop(0, "rgb(255 40 40 / 0.75)");
   glow.addColorStop(1, "rgb(255 40 40 / 0)");

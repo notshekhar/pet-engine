@@ -8,7 +8,7 @@ type Ink = CanvasRenderingContext2D;
 
 /** Half as wide as the fire, and how high its tip is, in cm. */
 const FIRE = { wide: 7.6, tall: 20 } as const;
-/** The pet's sheet ends 25 cm behind the fire: the light must be gone by then. */
+/** How far its light goes, in cm. */
 const LIGHT = 24;
 const STONES = [[-9.6, 2.5, "#a9a3b8"], [-5.6, 2.9, "#c3bdd0"], [-0.9, 2.6, "#989fb5"], [3.6, 3, "#bab4c8"], [8.4, 2.7, "#a39db2"]] as const;
 const SPARKS = 7;

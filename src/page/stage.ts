@@ -3,21 +3,22 @@
  * canvas as large as the screen would be redrawn in full for every step.
  */
 import type { Pet } from "../engine/pet";
-import { type Stamp, drawPet, drawUnder, drawWords, petCorner, petPicture, sheetSize } from "../draw/pet";
+import { drawPetShadow, drawPuffs, petShadowBox, puffsBox } from "../draw/around";
+import { type Stamp, drawPet, petPicture, petSheet } from "../draw/pet";
 import type { Picture } from "../draw/picture";
 import { inOwnUnits } from "../engine/ownUnits";
-import { type View, inWorld, viewFor } from "../draw/camera";
+import { type View, viewFor } from "../draw/camera";
 import { PetPainter } from "../draw/painter";
 import { drawToy, woolBox } from "../draw/wool";
 import { cageBox, drawCage } from "../draw/cage";
-import { drawSurprise, surpriseBox } from "../draw/surprise";
+import { type GlassBox, drawSurprise, surpriseBox } from "../draw/surprise";
 import { type Cage, isCageMoving } from "../engine/cage";
 import type { Surprise } from "../engine/surprises";
 import { LayerSheets } from "./layerSheets";
 import type { PetLife } from "../life/life";
 import type { Thing } from "../life/order";
 import type { PetScreen } from "../life/room";
-import { Sheet, grown } from "./sheet";
+import { Sheet } from "./sheet";
 
 /** From the back to the front. The pets and their toys are in between, one over the other (life/order.ts). */
 const LAYERS = { cageBehind: 0, behind: 1, shadows: 2, first: 3, before: 1000, cageBefore: 1001, words: 1002 } as const;
@@ -43,14 +44,12 @@ const isIn = ({ x, y, width, height }: PetScreen, left: number, top: number, rig
 
 /** Whether any of a pet, its shadow or its wool is to be seen on this screen. */
 function isOn(pet: Pet, view: View, box: PetScreen): boolean {
-  const { x, y } = petCorner(pet, view);
-  const size = sheetSize(view);
+  const { x, y, size } = petSheet(pet, view);
   if (isIn(box, x, y, x + size, y + size)) return true;
-  if (!pet.wool.is) return false;
-  const { left, top, right, bottom } = woolBox(pet, view.camera);
   const across = (cm: number): number => view.left + (cm - view.camera.x) * view.scale;
   const down = (cm: number): number => view.floor + cm * view.scale;
-  return isIn(box, across(left), down(top), across(right), down(bottom));
+  const isSeen = ({ left, top, right, bottom }: GlassBox): boolean => isIn(box, across(left), down(top), across(right), down(bottom));
+  return isSeen(petShadowBox(pet, view.camera)) || (pet.wool.is !== null && isSeen(woolBox(pet, view.camera)));
 }
 
 export class Stage {
@@ -106,7 +105,7 @@ export class Stage {
   #paint(pets: readonly Pet[], view: View, density: number): ReadonlyMap<Pet, Picture> {
     const pictures = new Map(pets.map((pet) => {
       const own = viewFor(view, pet.size);
-      return [pet, inOwnUnits(pet, () => petPicture(pet, own, Math.ceil(sheetSize(own) * density)))];
+      return [pet, inOwnUnits(pet, () => petPicture(pet, own, density))];
     }));
     this.#painter.paint([...pictures.values()]);
     return pictures;
@@ -164,19 +163,14 @@ class Place {
   draw(pet: Pet, view: View, density: number, showsSkeleton: boolean, stamp: Stamp): void {
     this.#drawWool(pet, view, density);
     this.#drawWords(pet, view, density);
-    this.#prepare(this.#shadow, pet, view, density);
-    drawUnder(this.#shadow.ink, pet, view);
-    this.#prepare(this.#pet, pet, view, density);
+    // A shadow falls on the floor, and never on somebody who stands there.
+    this.#shadow.drawIn(petShadowBox(pet, view.camera), view, density, (ink) => drawPetShadow(ink, pet, view.camera));
+    const { x, y, size } = petSheet(pet, view);
+    this.#pet.prepare(x, y, size, size, density);
     drawPet(this.#pet.ink, pet, view, stamp, showsSkeleton);
   }
 
-  /** Right where the pet is. */
-  #prepare(sheet: Sheet, pet: Pet, view: View, density: number): void {
-    const { x, y } = petCorner(pet, view);
-    const size = sheetSize(view);
-    sheet.prepare(x, y, size, size, density);
-  }
-
+  /** Words are read, whoever stands in front of the one that says them. */
   #drawWords(pet: Pet, view: View, density: number): void {
     if (!pet.puffs.length) {
       this.#words?.remove();
@@ -184,8 +178,7 @@ class Place {
       return;
     }
     const sheet = (this.#words ??= new Sheet("words", this.#parent, LAYERS.words));
-    this.#prepare(sheet, pet, view, density);
-    drawWords(sheet.ink, pet, view);
+    sheet.drawIn(puffsBox(pet, view), view, density, (ink) => drawPuffs(ink, pet, view));
   }
 
   #drawWool(pet: Pet, view: View, density: number): void {
@@ -198,9 +191,6 @@ class Place {
     sheet.layer = this.#woolLayer;
     if (this.#settled === pet.wool && pet.wool.still > STILL_AFTER) return;
     this.#settled = pet.wool.still > STILL_AFTER ? pet.wool : null;
-    const { left, top, right, bottom } = woolBox(pet, view.camera);
-    const corner = { x: view.left + (left - view.camera.x) * view.scale, y: view.floor + top * view.scale };
-    sheet.prepare(corner.x, corner.y, grown((right - left) * view.scale), grown((bottom - top) * view.scale), density);
-    inWorld(sheet.ink, view, corner, () => drawToy(sheet.ink, pet, view.camera));
+    sheet.drawIn(woolBox(pet, view.camera), view, density, (ink) => drawToy(ink, pet, view.camera));
   }
 }

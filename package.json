@@ -1,6 +1,6 @@
 {
     "name": "pet-engine",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Small animals that live on a screen: simulated bodies, what goes on in their heads, and how they are drawn.",
     "repository": "github:notshekhar/pet-engine",
     "type": "module",
