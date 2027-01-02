@@ -1,4 +1,4 @@
-/** What the shader has to know to paint one pet, as plain numbers. Painter.ts sends them, for many pets at once. */
+/** What the shader has to know to paint one pet, as plain numbers. brush.ts sends them, for many pets at once. */
 import { animalOf } from "../engine/animals";
 import type { Pet } from "../engine/pet";
 import { type Vec, clamp } from "../engine/vectors";
